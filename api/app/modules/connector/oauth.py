@@ -356,13 +356,14 @@ async def _live_grant(db: AsyncSession, grant_id: uuid.UUID) -> tuple[OAuthGrant
 
 
 async def exchange(db: AsyncSession, form: dict[str, str]) -> dict[str, Any]:
+    """Client công khai: `client_id` trong form (hoặc Basic auth); thiếu thì lấy theo mã / refresh token."""
     grant_type = form.get("grant_type")
-    client = await get_client(db, form.get("client_id"))
-    if client is None:
+    client_id = form.get("client_id")
+    if client_id and await get_client(db, client_id) is None:
         raise OAuthError("invalid_client", "Ứng dụng chưa đăng ký.", status=401)
     if grant_type == "authorization_code":
         row = await _token_row(db, form.get("code") or "", OAuthTokenKind.CODE)
-        if row is None or row.data.get("client_id") != client.client_id:
+        if row is None or (client_id and row.data.get("client_id") != client_id):
             raise OAuthError("invalid_grant", "Mã cấp quyền không đúng.")
         if row.used_at is not None or row.revoked_at is not None:
             # mã bị dùng lại: có thể đã lộ → thu hồi luôn lần cấp quyền (RFC 6749 §4.1.2)
@@ -388,7 +389,8 @@ async def exchange(db: AsyncSession, form: dict[str, str]) -> dict[str, Any]:
         if row is None or row.revoked_at is not None or row.used_at is not None or row.expires_at <= now_utc():
             raise OAuthError("invalid_grant", "Refresh token không còn hiệu lực.")
         grant, _ = await _live_grant(db, row.grant_id)
-        if grant.client_pk != client.id:
+        client = await db.get(OAuthClient, grant.client_pk)
+        if client is None or (client_id and client.client_id != client_id):
             raise OAuthError("invalid_grant", "Refresh token không thuộc ứng dụng này.")
         row.used_at = now_utc()  # xoay: refresh token cũ hết hiệu lực, trả cái mới cùng lượt
         return await _issue(db, grant)

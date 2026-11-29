@@ -104,6 +104,15 @@ async def test_full_flow_register_authorize_token_refresh_revoke(
                                                    "client_id": client_id})  # fmt: skip
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
     assert (await rpc(client, tok2["access_token"], "tools/list")).status_code == 200
+    # client không gửi client_id khi làm mới: lấy theo refresh token; client_id lạ thì invalid_client
+    r = await client.post(
+        "/api/oauth/token", data={"grant_type": "refresh_token", "refresh_token": tok2["refresh_token"]}
+    )
+    assert r.status_code == 200, r.text
+    tok2 = r.json()
+    r = await client.post("/api/oauth/token", data={"grant_type": "refresh_token", "refresh_token": tok2["refresh_token"],
+                                                   "client_id": "hc-khong-co"})  # fmt: skip
+    assert r.status_code == 401 and r.json()["error"] == "invalid_client"
 
     # thu hồi (RFC 7009) = mọi khoá của lần cấp quyền hết hiệu lực
     assert (await client.post("/api/oauth/revoke", data={"token": tok2["refresh_token"]})).status_code == 200

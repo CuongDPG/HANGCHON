@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import uuid
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -104,7 +105,14 @@ async def authorize(request: Request, db: DbSession) -> Response:
 
 async def _form(request: Request) -> dict[str, str]:
     form = await request.form()
-    return {k: v for k, v in form.items() if isinstance(v, str)}
+    out = {k: v for k, v in form.items() if isinstance(v, str)}
+    auth = request.headers.get("authorization", "")
+    if not out.get("client_id") and auth[:6].lower() == "basic ":  # client_secret_basic với khoá rỗng
+        try:
+            out["client_id"] = unquote(base64.b64decode(auth[6:].strip()).decode().split(":", 1)[0])
+        except (ValueError, UnicodeDecodeError):
+            pass
+    return out
 
 
 @oauth_router.post("/token")
