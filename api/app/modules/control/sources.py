@@ -1,4 +1,4 @@
-"""Cài đặt → Nguồn hàng: mỗi sàn lấy hàng bằng cách nào, khoá dịch vụ lấy hàng, kiểm tra kết nối. Chỉ chị (owner).
+"""Săn hàng → Cài đặt → Nguồn hàng: mỗi sàn lấy hàng bằng cách nào, khoá dịch vụ lấy hàng, kiểm tra kết nối. Chỉ chị (owner).
 
 Cơ chế lưu và thứ tự Cài đặt > biến môi trường: `app.integrations.source_config`. Mọi thay đổi ghi `audit_log`
 (chỉ tên ô đã đổi, không bao giờ ghi giá trị khoá); lời báo lỗi của dịch vụ được lọc khoá trước khi hiện.

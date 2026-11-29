@@ -138,7 +138,7 @@ Các driver thật đều **viết theo tài liệu công khai, chưa thử vớ
 | Tích hợp | Biến bật | Khoá cần đặt |
 |---|---|---|
 | AI | *Cài đặt → AI và khoá API* (không cần Redeploy), hoặc `AI_PROVIDER=anthropic` / `openrouter` | `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` (hoặc nhập ở Cài đặt) |
-| Nguồn hàng | *Cài đặt → Nguồn hàng* (chọn từng sàn, không cần Redeploy), hoặc `SOURCES_DRIVER=web` (Claude + web search, cần AI thật) / `onebound` (1688/Taobao) / `rakuten` | `ONEBOUND_API_KEY`, `ONEBOUND_API_SECRET`, `RAKUTEN_APPLICATION_ID`, `RAKUTEN_ACCESS_KEY` (hoặc nhập ở Cài đặt) — xem [source-accounts.md](source-accounts.md) |
+| Nguồn hàng | *Săn hàng → Cài đặt → Nguồn hàng* (chọn từng sàn, không cần Redeploy), hoặc `SOURCES_DRIVER=web` (Claude + web search, cần AI thật) / `onebound` (1688/Taobao) / `rakuten` | `ONEBOUND_API_KEY`, `ONEBOUND_API_SECRET`, `RAKUTEN_APPLICATION_ID`, `RAKUTEN_ACCESS_KEY` (hoặc nhập ở Cài đặt) — xem [source-accounts.md](source-accounts.md) |
 | Thanh toán | `PAYMENTS_DRIVER=sepay` | `SEPAY_WEBHOOK_SECRET`, `SEPAY_API_KEY`, `BANK_CODE` (mã BIN hoặc VCB/MB…), `BANK_ACCOUNT_NO`, `BANK_ACCOUNT_NAME`, `PAYMENT_CODE_PREFIX` (khớp «Cấu hình mã thanh toán» trên SePay) |
 | Vận chuyển | `SHIPPING_DRIVER=ghn` hoặc `ghtk` (hoặc bật hãng trong cài đặt «Hãng giao đang bật») | GHN: `GHN_TOKEN`, `GHN_SHOP_ID`. GHTK: `GHTK_TOKEN`, `GHTK_PICK_NAME`, `GHTK_PICK_TEL`, `GHTK_PICK_ADDRESS`, `GHTK_PICK_DISTRICT`, `GHTK_PICK_WARD`. Chung: `SHIPPING_FROM_PROVINCE`. Môi trường thử của hãng: `GHN_ENV=dev` / `GHTK_ENV=dev` |
 | Đăng bài + hộp thư | `SOCIAL_CHANNEL_DRIVERS=facebook=meta,instagram=meta,threads=meta,zalo_oa=zalo_oa,tiktok=tiktok_draft` (một cấu hình chung cho đăng bài và hộp thư; kênh không khai dùng `SOCIAL_DRIVER`, mặc định `mock`; tên cũ `meta_publish`, `zalo_oa_publish`, `tiktok_draft_publish` vẫn được nhận) | Meta: `META_APP_ID`, `META_APP_SECRET`, `META_PAGE_ID`, `META_PAGE_TOKEN`, `META_IG_USER_ID`, `THREADS_USER_ID`, `THREADS_ACCESS_TOKEN`, `META_GRAPH_VERSION`. TikTok: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_ACCESS_TOKEN`. Zalo: `ZALO_OA_ID`, `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_AUTHOR`, `ZALO_OA_BROADCAST=1` (gửi bài luôn) |
@@ -156,7 +156,7 @@ Cài đặt thì lấy biến môi trường. Đang chạy bằng biến môi tr
 `docker exec hangchon-api python -m app.ai.import_env_config` (máy dev: `cd api && uv run python -m app.ai.import_env_config`) (chép `AI_PROVIDER`, khoá, model, effort vào CSDL đã mã
 hoá; chạy lại không sinh trùng, không in khoá), rồi có thể xoá khoá khỏi env của Dokploy. Chỉ chị (owner) xem/sửa được màn này.
 
-**Mạng xã hội và sàn: chị tự nối ở *Cài đặt → Mạng xã hội* (từ 26/11).** Mỗi kênh (Facebook, Instagram, Threads, TikTok,
+**Mạng xã hội và sàn: chị tự nối ở *Nội dung → Cài đặt → Mạng xã hội* (từ 26/11).** Mỗi kênh (Facebook, Instagram, Threads, TikTok,
 Zalo OA, Shopee, TikTok Shop) có thẻ nhập khoá (mã hoá bằng `SECRETS_ENCRYPTION_KEY`, chỉ hiện 4 ký tự cuối), nút *Kiểm
 tra kết nối*, nút *Kết nối* cho kênh phải cấp quyền OAuth (TikTok, Shopee, TikTok Shop — Redirect URI là
 `$WEB_BASE_URL/api/hooks/oauth/<kênh>`, nên `WEB_BASE_URL` phải đúng tên miền thật, https) và công tắc *Giả lập ↔ Chạy thật*.
@@ -171,7 +171,7 @@ mới khi hết hạn và lưu cặp token mới vào Cài đặt. Token chỉ �
 (đổi biến rồi Redeploy), trừ Zalo OA dưới đây.
 Access token Zalo OA (25 giờ) đặt bằng env: kho token tự làm mới bằng `ZALO_OA_REFRESH_TOKEN` và lưu token mới ở
 `/data/secrets/zalo_oa_token.json` (volume `apidata`, không phục vụ qua `/api/files`). Refresh token chỉ dùng một lần và
-hết hạn sau 3 tháng: khi màn Mẫu tin báo «không làm mới được access token», cấp refresh token mới (ở *Cài đặt → Mạng xã
+hết hạn sau 3 tháng: khi màn Mẫu tin báo «không làm mới được access token», cấp refresh token mới (ở *Nội dung → Cài đặt → Mạng xã
 hội → Zalo OA*, hoặc vào `ZALO_OA_REFRESH_TOKEN` rồi Redeploy). Khi Zalo OA cấu hình bằng env, driver `social/zalo_oa`
 (đăng bài, hộp thư) đọc `ZALO_OA_ACCESS_TOKEN` nên sau lần làm mới đầu token đó hết hiệu lực — nhập Zalo OA ở Cài đặt để
 mọi phần dùng chung token mới.

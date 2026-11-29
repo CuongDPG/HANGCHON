@@ -1,4 +1,4 @@
-"""Cấu hình đọc link và ảnh của từng nguồn cung (*Cài đặt → Nguồn hàng → Cấu hình nâng cao*).
+"""Cấu hình đọc link và ảnh của từng nguồn cung (*Săn hàng → Cài đặt → Nguồn hàng → Cấu hình nâng cao*).
 
 Mỗi sàn một **hồ sơ** (`Profile`): nhận ra link sản phẩm của sàn và mã món (ASIN, offer id, item id…), dựng lại link
 ngắn chuẩn, bỏ tham số theo dõi, máy chủ ảnh hợp lệ, quy tắc đổi link ảnh nhỏ sang ảnh lớn, header khi tải ảnh, cách

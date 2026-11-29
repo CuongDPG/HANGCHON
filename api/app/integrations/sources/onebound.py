@@ -1,6 +1,6 @@
 """Driver `onebound`: 1688 / Taobao qua API bên thứ ba OneBound (api-gw.onebound.cn).
 
-Bật ở *Cài đặt → Nguồn hàng* (thẻ OneBound + chọn «Qua OneBound» cho 1688/Taobao/Tmall) hoặc `SOURCES_DRIVER=onebound`.
+Bật ở *Săn hàng → Cài đặt → Nguồn hàng* (thẻ OneBound + chọn «Qua OneBound» cho 1688/Taobao/Tmall) hoặc `SOURCES_DRIVER=onebound`.
 Khoá: `source_config.value("onebound", "api_key" | "api_secret")` — Cài đặt thắng `ONEBOUND_API_KEY` /
 `ONEBOUND_API_SECRET`.
 
@@ -100,7 +100,7 @@ class Driver(SourcesDriver):
         secret = self._override.get("api_secret") or source_config.value("onebound", "api_secret")
         if not key or not secret:
             raise IntegrationNotConfigured(
-                "Chưa có API key / API secret của OneBound: chị nhập ở Cài đặt → Nguồn hàng."
+                "Chưa có API key / API secret của OneBound: chị nhập ở Săn hàng → Cài đặt → Nguồn hàng."
             )
         return key, secret
 

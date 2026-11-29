@@ -15,7 +15,7 @@ Thứ tự lấy token: tệp đã lưu → env (`ZALO_OA_ACCESS_TOKEN`, `ZALO_O
 token mới vào env (khác «hạt giống» đã ghi trong tệp) thì env thắng. Chưa đặt `ZALO_TOKEN_FILE` thì token làm mới chỉ
 nằm trong bộ nhớ tiến trình (đủ cho máy dev, KHÔNG đủ cho prod).
 
-Cài đặt → Mạng xã hội (thẻ Zalo OA) ghi đè biến môi trường (`channel_config.value("zalo_oa", …)`). Khi Zalo OA được cấu
+Nội dung → Cài đặt → Mạng xã hội (thẻ Zalo OA) ghi đè biến môi trường (`channel_config.value("zalo_oa", …)`). Khi Zalo OA được cấu
 hình ở Cài đặt, token làm mới được lưu luôn vào CSDL (mã hoá) nên driver `social/zalo_oa` (đọc
 `channel_config.value("zalo_oa", "access_token")`), API và worker cùng thấy token mới mà không cần `ZALO_TOKEN_FILE`.
 """

@@ -1,6 +1,6 @@
 """Driver `rakuten`: Rakuten Ichiba qua Rakuten Web Service (Ichiba Item Search API, miễn phí).
 
-Bật ở *Cài đặt → Nguồn hàng* (thẻ Rakuten Web Service + chọn «Qua Rakuten API» ở thẻ Rakuten).
+Bật ở *Săn hàng → Cài đặt → Nguồn hàng* (thẻ Rakuten Web Service + chọn «Qua Rakuten API» ở thẻ Rakuten).
 Khoá: `source_config.value("rakuten", "application_id" | "access_key" | "referer")`, Cài đặt thắng
 `RAKUTEN_APPLICATION_ID` / `RAKUTEN_ACCESS_KEY`.
 
@@ -80,7 +80,7 @@ class Driver(SourcesDriver):
         app_id, access_key = self._val("application_id"), self._val("access_key")
         if not app_id or not access_key:
             raise IntegrationNotConfigured(
-                "Chưa có Application ID / Access key của Rakuten: chị nhập ở Cài đặt → Nguồn hàng."
+                "Chưa có Application ID / Access key của Rakuten: chị nhập ở Săn hàng → Cài đặt → Nguồn hàng."
             )
         referer = (self._val("referer") or settings.web_base_url).rstrip("/") + "/"
         query = {

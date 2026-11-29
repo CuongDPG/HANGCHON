@@ -431,7 +431,7 @@ export function useIntegrations() {
   return useQuery({ queryKey: controlKeys.integrations(), queryFn: () => api.get<Integration[]>(`${BASE}/integrations`) });
 }
 
-/* ---------- tài khoản kênh: Cài đặt → Mạng xã hội (chỉ chị) ---------- */
+/* ---------- tài khoản kênh: Nội dung → Cài đặt → Mạng xã hội (chỉ chị) ---------- */
 
 export type ChannelField = {
   key: string;
@@ -503,7 +503,7 @@ export function useConnectChannelAccount() {
   });
 }
 
-/* ---------- nguồn hàng: Cài đặt → Nguồn hàng (chỉ chị) ---------- */
+/* ---------- nguồn hàng: Săn hàng → Cài đặt → Nguồn hàng (chỉ chị) ---------- */
 
 export type SourcePlatformCard = {
   platform: string;
@@ -531,7 +531,7 @@ export type SourceAccount = {
   guide: { needs: string[]; steps: string[]; limits: string[]; cost: string[]; links: { label: string; url: string }[] };
 };
 
-/** Hồ sơ nguồn: cách đọc link và ảnh của một sàn (Cài đặt → Nguồn hàng → Cấu hình nâng cao). */
+/** Hồ sơ nguồn: cách đọc link và ảnh của một sàn (Săn hàng → Cài đặt → Nguồn hàng → Cấu hình nâng cao). */
 export type SourceProfileFields = {
   domains: string[];
   url_patterns: string[];

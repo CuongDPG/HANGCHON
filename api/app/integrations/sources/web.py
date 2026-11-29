@@ -325,7 +325,7 @@ def platform_of(url: str) -> SourcePlatform:
 
 
 def _with_hints(system: str, platforms: list[str]) -> str:
-    """Dặn thêm AI theo hồ sơ từng sàn (`prompt_hints`, chị sửa ở Cài đặt → Nguồn hàng → Cấu hình nâng cao)."""
+    """Dặn thêm AI theo hồ sơ từng sàn (`prompt_hints`, chị sửa ở Săn hàng → Cài đặt → Nguồn hàng → Cấu hình nâng cao)."""
     hints = [f"- {p.label}: {p.prompt_hints}" for p in (sp.get(x) for x in dict.fromkeys(platforms)) if p.prompt_hints]
     return system + ("\nLưu ý riêng từng sàn:\n" + "\n".join(hints) if hints else "")
 
@@ -412,7 +412,7 @@ class Driver(SourcesDriver):
         prof = sp.detect(url)
         if prof.fetch_via == "skip":
             raise IntegrationError(
-                f"Trang {prof.label} đang đặt «không đọc trang» (Cài đặt → Nguồn hàng → Cấu hình nâng cao)."
+                f"Trang {prof.label} đang đặt «không đọc trang» (Săn hàng → Cài đặt → Nguồn hàng → Cấu hình nâng cao)."
             )
         url = sp.canonical(url, prof)  # web_fetch nhận tối đa 250 ký tự và chỉ mở link có trong cuộc trò chuyện
         direct = await page_images(url, prof)

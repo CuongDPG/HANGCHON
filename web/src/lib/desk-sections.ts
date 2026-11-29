@@ -75,6 +75,36 @@ export const BOOKS_SECTIONS = [
   { key: "hoa-don", href: "/desk/so-sach?tab=hoa-don", label: "Hoá đơn" },
 ] as const satisfies readonly PageSection[];
 
+/** Một tab cài đặt (theo URL). `owner`: người phụ giúp không thấy. */
+export type SettingsTab = { href: string; label: string; owner?: boolean };
+
+/** Cài đặt của một khu: trang sau nút bánh răng, mũi tên về khu, các tab cấu hình riêng của khu (`SettingsHeader area`). */
+export type SettingsArea = { title: string; backHref: string; tabs: readonly SettingsTab[] };
+
+/** Săn hàng → Cài đặt. */
+export const SOURCING_SETTINGS_AREA: SettingsArea = {
+  title: "Cài đặt săn hàng",
+  backHref: "/desk/san-hang",
+  tabs: [
+    { href: "/desk/san-hang/khung-cham", label: "Khung chấm điểm" },
+    { href: "/desk/san-hang/nguon-hang", label: "Nguồn hàng", owner: true },
+  ],
+};
+
+/** Nội dung → Cài đặt. */
+export const CONTENT_SETTINGS_AREA: SettingsArea = {
+  title: "Cài đặt nội dung",
+  backHref: "/desk/noi-dung",
+  tabs: [
+    { href: "/desk/noi-dung/giong", label: "Giọng của chị" },
+    { href: "/desk/noi-dung/mang-xa-hoi", label: "Mạng xã hội", owner: true },
+  ],
+};
+
+/** Nút bánh răng của Săn hàng / Nội dung: mở tab đầu của cài đặt khu. */
+export const SOURCING_SETTINGS = { href: SOURCING_SETTINGS_AREA.tabs[0].href, label: "Cài đặt" };
+export const CONTENT_SETTINGS = { href: CONTENT_SETTINGS_AREA.tabs[0].href, label: "Cài đặt" };
+
 /** Cấu hình của khu Đơn hàng (nút bánh răng): mẫu tin gửi khách. */
 export const ORDER_SETTINGS = { href: "/desk/don-hang/van-hanh?tab=mau-tin", label: "Mẫu tin" };
 

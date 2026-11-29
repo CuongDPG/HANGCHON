@@ -465,7 +465,7 @@ class IntentOut(BaseModel):
     examples: list[str]
 
 
-# ---- tài khoản kênh (Cài đặt → Mạng xã hội) ----------------------------------------------------------------------
+# ---- tài khoản kênh (Nội dung → Cài đặt → Mạng xã hội) ----------------------------------------------------------------------
 
 
 class ChannelFieldOut(BaseModel):
@@ -547,7 +547,7 @@ class ChannelConnectOut(BaseModel):
     redirect_uri: str
 
 
-# ---- nguồn hàng (Cài đặt → Nguồn hàng) ---------------------------------------------------------------------------
+# ---- nguồn hàng (Săn hàng → Cài đặt → Nguồn hàng) ---------------------------------------------------------------------------
 
 
 class SourceDriverOption(BaseModel):

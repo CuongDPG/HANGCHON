@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
       { source: "/san-pham/:slug/ho-so-chon", destination: "/san-pham/:slug", permanent: true },
       { source: "/gio-hang", destination: "/cua-toi", permanent: true },
       { source: "/don", destination: "/cua-toi?tab=don", permanent: true },
+      // Cài đặt chung chỉ giữ phần cả hệ thống (29/11): Nguồn hàng về Săn hàng → Cài đặt, Mạng xã hội về Nội dung → Cài đặt.
+      { source: "/desk/cai-dat/nguon-hang", destination: "/desk/san-hang/nguon-hang", permanent: true },
+      { source: "/desk/cai-dat/mang-xa-hoi", destination: "/desk/noi-dung/mang-xa-hoi", permanent: true },
     ];
   },
   async rewrites() {

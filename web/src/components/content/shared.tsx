@@ -101,8 +101,8 @@ export function CheckChips({ findings, onOverride }: { findings: CheckFinding[];
   );
 }
 
-/** Trang cấu hình của khu Nội dung (nút bánh răng trên hàng tiêu đề). */
-export const CONTENT_SETTINGS = { href: "/desk/noi-dung/giong", label: "Giọng của chị" };
+/** Nút bánh răng của khu Nội dung → Cài đặt nội dung (Giọng của chị, Mạng xã hội). */
+export { CONTENT_SETTINGS } from "@/lib/desk-sections";
 
 /** URL tệp từ API (tuyệt đối) → đường dẫn cùng origin để cookie đăng nhập đi kèm. */
 export function localFile(url: string | null | undefined): string | null {

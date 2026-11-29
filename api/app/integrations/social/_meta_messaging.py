@@ -12,7 +12,7 @@ trả lời bình luận, nhắn riêng từ bình luận (private reply), gửi
   `POST /{page-id}/messages` (Instagram Messaging qua Facebook Login, dùng Page token)
 
 Cấu hình (settings): META_APP_SECRET, META_PAGE_ID, META_PAGE_TOKEN, META_IG_USER_ID, META_WEBHOOK_VERIFY_TOKEN,
-META_GRAPH_VERSION. Cài đặt → Mạng xã hội ghi đè các biến này (`channel_config`, khoá mã hoá trong CSDL). Lớp `MetaMessaging` được gộp vào driver `meta` (`meta.py`).
+META_GRAPH_VERSION. Nội dung → Cài đặt → Mạng xã hội ghi đè các biến này (`channel_config`, khoá mã hoá trong CSDL). Lớp `MetaMessaging` được gộp vào driver `meta` (`meta.py`).
 """
 
 from __future__ import annotations

@@ -69,7 +69,7 @@ export function ApprovalsScreen() {
 - Bàn làm việc: đầu trang là **một hàng cao cố định 44px** (khung `data-desk` tự thu `PageHeader`: tiêu đề 21/22px, không xuống dòng) để chuyển màn không nhảy;
   không viết câu hướng dẫn (`description`) — số đếm nằm ở tab/chip, chỉ giữ số liệu, trạng thái, cảnh báo. Trạng thái là `badge` cạnh tiêu đề (eyebrow không viết HOA).
   Thao tác trong `actions`: cao 36px (`Button`/`IconButton` `size="sm"`), nhãn 1–2 chữ, tối đa 1 nút chính + 2 nút khác; phần còn lại và liên kết sang màn liên quan
-  vào menu «⋯» (`DeskMoreMenu`, `relatedItems()`). Trang cấu hình của khu: `settings={{ href, label }}` → một nút bánh răng cuối hàng tiêu đề.
+  vào menu «⋯» (`DeskMoreMenu`, `relatedItems()`). Trang cấu hình của khu: `settings={{ href, label }}` → một nút bánh răng cuối hàng tiêu đề; khu có từ hai trang cấu hình trở lên thì bánh răng nhãn «Cài đặt» mở tab đầu, các trang dùng `SettingsHeader area={…}` (tiêu đề «Cài đặt <khu>», mũi tên về khu, tab theo route).
   Điện thoại: nút có icon chỉ còn icon. Desk phủ hết bề ngang màn hình; chỉ form/đoạn đọc dài mới tự giới hạn bề rộng.
 - **Ba tầng điều hướng của desk** (mỗi khu theo thứ tự công việc):
   1. *Tiêu đề là tab* — các mục lớn của khu, mỗi mục một trang/URL: `<PageHeader sections={PRODUCT_SECTIONS} active="drops" />` → `Sản phẩm | Đợt bán | …`
@@ -251,7 +251,7 @@ Nguồn duy nhất: `src/lib/desk-nav.ts` (`DESK_PRIMARY_NAV`, `DESK_MORE_NAV`, 
 | `/desk/nhat-ky-ai` | Nhật ký AI *(Thêm)* | i4, k3 |
 | `/desk/bao-cao` | Báo cáo *(Thêm)* | i5, f7 |
 | `/desk/so-sach` | Sổ sách *(Thêm)* | k1, k5 |
-| `/desk/cai-dat` | Cài đặt *(menu tài khoản)* — chuyển tới tab đầu; tab tầng 2 theo URL (`SettingsHeader`): `cua-hang` · `mang-xa-hoi` · `nguon-hang` · `tich-hop` · `ai` · `nguoi-phu-giup` · `tai-khoan` (gồm chọn sáng/tối) · `sao-luu` | k4, f4, h1, g9 |
+| `/desk/cai-dat` | Cài đặt *(menu tài khoản)* — chuyển tới tab đầu; tab tầng 2 theo URL (`SettingsHeader`): `cua-hang` · `tich-hop` · `ai` · `nguoi-phu-giup` · `tai-khoan` (gồm chọn sáng/tối) · `sao-luu`. Chỉ giữ phần chung cả hệ thống; cấu hình riêng của khu nằm sau bánh răng của khu (`SettingsHeader area`, `*_SETTINGS_AREA` trong `desk-sections.ts`): *Săn hàng → Cài đặt* = `/desk/san-hang/khung-cham` · `/desk/san-hang/nguon-hang`; *Nội dung → Cài đặt* = `/desk/noi-dung/giong` · `/desk/noi-dung/mang-xa-hoi` (f4, h1, g9; link cũ `/desk/cai-dat/nguon-hang`, `/desk/cai-dat/mang-xa-hoi` chuyển qua `next.config.ts`) | k4, f4, h1, g9 |
 | `/desk/dang-nhap` | Đăng nhập (ngoài khung, không cần đăng nhập) | — |
 | `/desk/kit` | Trưng bày hệ thiết kế (ngoài khung, không cần đăng nhập) | — |
 | `/desk/kep` | Cửa sổ nhỏ của nút «Gửi sang Hàng Chọn» (ngoài khung, tự kiểm đăng nhập; `lib/clipper`) | a2 |

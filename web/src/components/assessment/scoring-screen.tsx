@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, EmptyState, Input, PageHeader, SkeletonList, notifyError, notifySuccess } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, Input, SkeletonList, notifyError, notifySuccess } from "@/components/ui";
 import { useSession } from "@/lib/api/auth";
+import { SOURCING_SETTINGS_AREA } from "@/lib/desk-sections";
+import { SettingsHeader } from "@/components/control/settings-nav";
 import { usePatchProfile, useScoringProfiles, type Criterion, type ScoringProfile } from "@/lib/api/assessment";
 
 function ProfileEditor({ p, canEdit }: { p: ScoringProfile; canEdit: boolean }) {
@@ -71,7 +73,7 @@ export function ScoringScreen() {
   const canEdit = session.user?.role === "owner";
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader backHref="/desk/san-hang" title="Khung chấm điểm" />
+      <SettingsHeader area={SOURCING_SETTINGS_AREA} />
       {isPending ? (
         <SkeletonList rows={3} />
       ) : error ? (

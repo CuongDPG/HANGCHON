@@ -90,6 +90,7 @@ const DESK = (i: Ids) => [
   i.candidate && `/desk/san-hang/ung-vien/${i.candidate}`,
   i.comparison && `/desk/san-hang/so-sanh/${i.comparison}`,
   "/desk/san-hang/khung-cham",
+  "/desk/san-hang/nguon-hang",
   "/desk/ban-chon",
   i.selected && `/desk/ban-chon/${i.selected}`,
   "/desk/ban-chon/nguyen-tac",
@@ -99,6 +100,7 @@ const DESK = (i: Ids) => [
   i.drop && `/desk/noi-dung/dot/${i.drop}`,
   "/desk/noi-dung/lich",
   "/desk/noi-dung/giong",
+  "/desk/noi-dung/mang-xa-hoi",
   "/desk/noi-dung/so-lieu",
   "/desk/noi-dung/video",
   "/desk/noi-dung/livestream",
@@ -143,7 +145,6 @@ const DESK = (i: Ids) => [
   "/desk/cai-dat/sao-luu",
   "/desk/cai-dat/tai-khoan",
   "/desk/cai-dat/tich-hop",
-  "/desk/cai-dat/mang-xa-hoi",
   "/desk/cai-dat/ai",
 ];
 

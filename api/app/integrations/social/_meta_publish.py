@@ -18,7 +18,7 @@
   Bài video Facebook đăng qua /videos có mã là video id, ẩn bằng `is_hidden` có thể không áp dụng — kiểm khi bật thật.
 
 Cấu hình (settings): META_PAGE_ID, META_PAGE_TOKEN, META_IG_USER_ID, THREADS_USER_ID, THREADS_ACCESS_TOKEN,
-META_GRAPH_VERSION. Cài đặt → Mạng xã hội ghi đè các biến này (`channel_config`, khoá mã hoá trong CSDL). Lớp `MetaPublisher` được gộp vào driver `meta` (`meta.py`).
+META_GRAPH_VERSION. Nội dung → Cài đặt → Mạng xã hội ghi đè các biến này (`channel_config`, khoá mã hoá trong CSDL). Lớp `MetaPublisher` được gộp vào driver `meta` (`meta.py`).
 """
 
 from __future__ import annotations

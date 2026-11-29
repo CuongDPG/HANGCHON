@@ -411,7 +411,7 @@ async def update_setting(key: str, body: SettingUpdate, user: OwnerUser, db: DbS
     if key.startswith(
         (channel_config.PREFIX, source_config.PREFIX, source_profiles.PREFIX)
     ):  # chỉ sửa qua màn hình riêng
-        raise BadRequest("Cài đặt này sửa ở Cài đặt → Mạng xã hội / Nguồn hàng.")
+        raise BadRequest("Cài đặt này sửa ở Nội dung → Cài đặt → Mạng xã hội / Săn hàng → Cài đặt → Nguồn hàng.")
     await service.set_setting(db, key, body.value, user)
     return next(s for s in await service.list_settings(db) if s["key"] == key)
 
@@ -445,7 +445,7 @@ async def list_audit(
     return await paginate(db, q.order_by(AuditLog.created_at.desc()), page, _row, scalars=False)
 
 
-# tài khoản kênh: Cài đặt → Mạng xã hội — chỉ owner (khoá chỉ trả dạng che)
+# tài khoản kênh: Nội dung → Cài đặt → Mạng xã hội — chỉ owner (khoá chỉ trả dạng che)
 
 
 @router.get("/channels", response_model=list[ChannelAccountOut], summary="Tài khoản từng kênh + công tắc thật/giả lập")
@@ -468,7 +468,7 @@ async def connect_channel_account(channel: str, user: OwnerUser, db: DbSession) 
     return await channels.start_connect(db, channel, user)
 
 
-# nguồn hàng: Cài đặt → Nguồn hàng — chỉ owner (khoá chỉ trả dạng che)
+# nguồn hàng: Săn hàng → Cài đặt → Nguồn hàng — chỉ owner (khoá chỉ trả dạng che)
 
 
 @router.get("/sources", response_model=SourcesOverviewOut, summary="Cách lấy hàng từng sàn + khoá dịch vụ")
@@ -549,7 +549,10 @@ async def list_integrations(_: CurrentUser) -> list[IntegrationOut]:
             available = []
         name = driver_name(kind)
         used = settings.integration_drivers(kind) if kind in MOCKABLE_INTEGRATIONS else [name]
-        if kind in ("social", "marketplaces"):  # công tắc từng kênh ở Cài đặt → Mạng xã hội thắng biến môi trường
+        if kind in (
+            "social",
+            "marketplaces",
+        ):  # công tắc từng kênh ở Nội dung → Cài đặt → Mạng xã hội thắng biến môi trường
             chans = channel_config.SOCIAL_CHANNELS if kind == "social" else channel_config.MARKETPLACE_CHANNELS
             if any(channel_config.mode(c) for c in chans):
                 used = list(
@@ -558,7 +561,7 @@ async def list_integrations(_: CurrentUser) -> list[IntegrationOut]:
                         for c in chans
                     )
                 )
-        if kind == "sources" and name == "routed":  # cách lấy hàng từng sàn ở Cài đặt → Nguồn hàng
+        if kind == "sources" and name == "routed":  # cách lấy hàng từng sàn ở Săn hàng → Cài đặt → Nguồn hàng
             used = source_config.drivers_in_use()
         any_mock = "mock" in used
         out.append(

@@ -49,7 +49,7 @@ class MarketplaceOrder(BaseModel):
 
 
 def driver_for(mk: Channel) -> MarketplacesDriver:
-    """Công tắc của sàn ở Cài đặt → Mạng xã hội; chưa đặt thì theo MARKETPLACES_DRIVER (mock = sàn giả, khác = driver
+    """Công tắc của sàn ở Nội dung → Cài đặt → Mạng xã hội; chưa đặt thì theo MARKETPLACES_DRIVER (mock = sàn giả, khác = driver
     thật của đúng sàn đó: tiktok_shop / shopee)."""
     from app.core.config import settings
     from app.integrations import channel_config, get_driver

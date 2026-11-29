@@ -24,11 +24,12 @@ import {
   useSaveChannelAccount,
   type ChannelAccount,
 } from "@/lib/api/control";
+import { CONTENT_SETTINGS_AREA } from "@/lib/desk-sections";
 import { SettingsHeader } from "./settings-nav";
 import { OwnerOnly } from "./settings-screens";
 
 /**
- * Cài đặt → Mạng xã hội: mỗi kênh một thẻ — trạng thái, công tắc Giả lập / Chạy thật, ô khoá cần cho driver thật
+ * Nội dung → Cài đặt → Mạng xã hội: mỗi kênh một thẻ — trạng thái, công tắc Giả lập / Chạy thật, ô khoá cần cho driver thật
  * (bí mật chỉ ghi, hiện 4 ký tự cuối), «Kiểm tra kết nối», nút «Kết nối» với kênh phải cấp quyền qua trang của nền tảng,
  * và hướng dẫn từng bước (chép từ docs/channel-accounts.md, nguồn là backend `channel_config.SPECS`).
  */
@@ -37,10 +38,10 @@ export function SocialAccountsScreen() {
   const owner = isOwner(user);
   const { data, isPending, error, refetch } = useChannelAccounts(owner);
   useOAuthResult(data);
-  if (user && !owner) return <OwnerOnly />;
+  if (user && !owner) return <OwnerOnly area={CONTENT_SETTINGS_AREA} />;
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader />
+      <SettingsHeader area={CONTENT_SETTINGS_AREA} />
       {isPending ? (
         <SkeletonList rows={4} />
       ) : error ? (

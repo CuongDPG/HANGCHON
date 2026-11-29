@@ -36,14 +36,15 @@ import { formatNumber } from "@/lib/format";
 import type { ThemePreference } from "@/lib/theme";
 import { useThemePreference } from "@/lib/use-theme";
 import { useMutation } from "@tanstack/react-query";
+import type { SettingsArea } from "@/lib/desk-sections";
 import { SettingsHeader } from "./settings-nav";
 
 /* ---------- khung chung ---------- */
 
-export function OwnerOnly() {
+export function OwnerOnly({ area }: { area?: SettingsArea }) {
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader />
+      <SettingsHeader area={area} />
       <EmptyState title="Chỉ chị (chủ cửa hàng) xem được phần này" />
     </div>
   );
@@ -486,7 +487,7 @@ export function IntegrationsScreen() {
       )}
       {isOwner(user) ? (
         <Link
-          href="/desk/cai-dat/mang-xa-hoi"
+          href="/desk/noi-dung/mang-xa-hoi"
           className="flex items-center gap-3 rounded-md border border-line bg-surface p-3.5 transition-colors hover:bg-soft-2"
         >
           <Share2 className="size-5 shrink-0 text-accent" aria-hidden />

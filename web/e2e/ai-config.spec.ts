@@ -87,7 +87,6 @@ test("người phụ giúp không thấy, không vào được cấu hình AI", 
   const tabs = main(helper).getByRole("navigation", { name: "Mục cài đặt" });
   await expect(tabs.getByRole("link", { name: "Tích hợp" })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "AI", exact: true })).toHaveCount(0);
-  await expect(tabs.getByRole("link", { name: "Mạng xã hội" })).toHaveCount(0);
   await helper.goto("/desk/cai-dat/ai");
   await expect(main(helper).getByText("Chỉ chị (chủ cửa hàng) xem được phần này")).toBeVisible();
   expect((await helper.request.get("/api/desk/control/ai/config")).status()).toBe(403);

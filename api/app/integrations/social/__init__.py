@@ -3,7 +3,7 @@
 Driver: `mock` (mặc định), `meta` (Facebook Page, Instagram, Threads), `tiktok_draft`, `zalo_oa`. Mỗi driver thật gộp
 phần đăng bài + phần nhắn tin trong một lớp `Driver`. Chọn driver theo kênh bằng một cấu hình chung cho đăng bài và
 hộp thư: `SOCIAL_CHANNEL_DRIVERS="facebook=meta,instagram=meta,threads=meta,zalo_oa=zalo_oa,tiktok=tiktok_draft"`;
-kênh không khai dùng `SOCIAL_DRIVER` (mặc định `mock`). Công tắc «Chạy thật / Giả lập» của từng kênh ở Cài đặt → Mạng xã hội
+kênh không khai dùng `SOCIAL_DRIVER` (mặc định `mock`). Công tắc «Chạy thật / Giả lập» của từng kênh ở Nội dung → Cài đặt → Mạng xã hội
 (`app.integrations.channel_config`) thắng biến môi trường. Xem `driver_name_for(channel)`."""
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def canonical_driver(name: str | None) -> str:
 
 
 def driver_name_for(channel: Channel | str) -> str:
-    """Driver cho một kênh: công tắc ở Cài đặt → Mạng xã hội → `SOCIAL_CHANNEL_DRIVERS` → `SOCIAL_DRIVER` → `mock`."""
+    """Driver cho một kênh: công tắc ở Nội dung → Cài đặt → Mạng xã hội → `SOCIAL_CHANNEL_DRIVERS` → `SOCIAL_DRIVER` → `mock`."""
     from app.core.config import settings
     from app.integrations import channel_config
 

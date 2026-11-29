@@ -83,9 +83,11 @@ test("lịch đăng và các mục con", async ({ page }, info) => {
   await shot(page, "lich", info.project.name);
   await noOverflow(page);
 
-  // Giọng của chị: trang cấu hình sau nút bánh răng
-  await main.getByRole("link", { name: "Giọng của chị" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Giọng của chị" })).toBeVisible();
+  // Nội dung → Cài đặt (nút bánh răng): Giọng của chị + Mạng xã hội
+  await main.getByRole("link", { name: "Cài đặt", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Cài đặt nội dung" })).toBeVisible();
+  await expect(main.getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link")).toHaveText(["Giọng của chị", "Mạng xã hội"]);
+  await expect(main.getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "Giọng của chị" })).toHaveAttribute("aria-current", "page");
   await main.getByRole("link", { name: "Quay lại" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Xưởng" })).toBeVisible();
   for (const [link, name] of [

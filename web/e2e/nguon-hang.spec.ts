@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 
 /**
- * Cài đặt → Nguồn hàng trên API thật có dữ liệu mẫu (scripts/e2e.sh, SOURCES_DRIVER=mock, AI giả).
+ * Săn hàng → Cài đặt → Nguồn hàng trên API thật có dữ liệu mẫu (scripts/e2e.sh, SOURCES_DRIVER=mock, AI giả).
  * Lưu khoá OneBound giả → chỉ hiện 4 ký tự cuối; chọn «Qua OneBound» cho Taobao và «AI tìm trên web» cho Rakuten qua hộp
  * xác nhận. Không bấm «Kiểm tra kết nối» (sẽ gọi OneBound thật). Đổi xong trả lại như cũ để không ảnh hưởng bài khác.
  */
@@ -20,7 +20,8 @@ async function ownerLogin(page: Page) {
 test("chị chọn cách lấy hàng từng sàn và lưu khoá OneBound giả", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "ghi dữ liệu: chỉ chạy một lần (bàn làm việc ưu tiên máy tính)");
   await ownerLogin(page);
-  await page.goto("/desk/cai-dat/nguon-hang");
+  await page.goto("/desk/san-hang/nguon-hang");
+  await expect(page.getByRole("heading", { level: 1, name: "Cài đặt săn hàng" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "Nguồn hàng", exact: true })).toHaveAttribute("aria-current", "page");
   for (const name of PLATFORMS) await expect(main(page).getByRole("region", { name, exact: true })).toBeVisible();
   const ob = main(page).getByRole("region", { name: "OneBound (1688, Taobao, Tmall)" });
@@ -70,6 +71,22 @@ test("chị chọn cách lấy hàng từng sàn và lưu khoá OneBound giả",
   }
 });
 
+test("link cũ Cài đặt → Nguồn hàng chuyển sang Săn hàng → Cài đặt; bánh răng Săn hàng mở cài đặt khu", async ({ page }) => {
+  await ownerLogin(page);
+  await page.goto("/desk/cai-dat/nguon-hang#nut-gui");
+  await expect(page).toHaveURL(/\/desk\/san-hang\/nguon-hang#nut-gui$/);
+  await page.goto("/desk/cai-dat/cua-hang");
+  await expect(main(page).getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "Nguồn hàng" })).toHaveCount(0);
+  await page.goto("/desk/san-hang");
+  await main(page).getByRole("link", { name: "Cài đặt", exact: true }).click();
+  await expect(page).toHaveURL(/\/desk\/san-hang\/khung-cham$/);
+  const tabs = main(page).getByRole("navigation", { name: "Mục cài đặt" });
+  await expect(tabs.getByRole("link")).toHaveText(["Khung chấm điểm", "Nguồn hàng"]);
+  await tabs.getByRole("link", { name: "Nguồn hàng" }).click();
+  await expect(page).toHaveURL(/\/desk\/san-hang\/nguon-hang$/);
+  await expect(main(page).getByRole("region", { name: "Nút Gửi sang Hàng Chọn" })).toBeVisible();
+});
+
 test("người phụ giúp không thấy tab Nguồn hàng", async ({ page, browser }, info) => {
   const email = `phu-nguon-${info.project.name}-${Date.now()}@hangchon.local`;
   const password = "matkhau-phu-e2e-123";
@@ -78,11 +95,11 @@ test("người phụ giúp không thấy tab Nguồn hàng", async ({ page, brow
   const ctx = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
   const helper = await ctx.newPage();
   expect((await helper.request.post("/api/desk/auth/login", { data: { email, password } })).ok()).toBe(true);
-  await helper.goto("/desk/cai-dat/cua-hang");
+  await helper.goto("/desk/san-hang/khung-cham");
   const tabs = main(helper).getByRole("navigation", { name: "Mục cài đặt" });
-  await expect(tabs.getByRole("link", { name: "Tích hợp" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Khung chấm điểm" })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Nguồn hàng" })).toHaveCount(0);
-  await helper.goto("/desk/cai-dat/nguon-hang");
+  await helper.goto("/desk/san-hang/nguon-hang");
   await expect(main(helper).getByText("Chỉ chị (chủ cửa hàng) xem được phần này")).toBeVisible();
   expect((await helper.request.get("/api/desk/control/sources")).status()).toBe(403);
   expect((await helper.request.patch("/api/desk/control/sources/profiles/amazon_jp", { data: { fields: { max_images: 3 } } })).status()).toBe(403);
@@ -93,7 +110,7 @@ test("người phụ giúp không thấy tab Nguồn hàng", async ({ page, brow
 test("cấu hình nâng cao: thử với một link, sửa một ô rồi khôi phục mặc định", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "ghi dữ liệu: chỉ chạy một lần");
   await ownerLogin(page);
-  await page.goto("/desk/cai-dat/nguon-hang");
+  await page.goto("/desk/san-hang/nguon-hang");
   const amazon = main(page).getByRole("region", { name: "Amazon Nhật", exact: true });
   await amazon.getByText("Cấu hình nâng cao").click();
   await expect(amazon.getByLabel("Link chuẩn", { exact: true })).toHaveValue("https://www.amazon.co.jp/dp/{id}");
@@ -134,7 +151,7 @@ test("cấu hình nâng cao: thử với một link, sửa một ô rồi khôi 
 
 test("màn Nguồn hàng gọn ở 390px và 1280px", async ({ page }, info) => {
   await ownerLogin(page);
-  await page.goto("/desk/cai-dat/nguon-hang");
+  await page.goto("/desk/san-hang/nguon-hang");
   await expect(main(page).getByRole("region", { name: "Taobao", exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

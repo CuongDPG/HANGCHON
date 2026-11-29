@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 /**
- * Nút «Gửi sang Hàng Chọn»: lấy đúng bookmarklet ở Cài đặt → Nguồn hàng, chạy trên một trang 1688 giả (trang tự viết,
+ * Nút «Gửi sang Hàng Chọn»: lấy đúng bookmarklet ở Săn hàng → Cài đặt → Nguồn hàng, chạy trên một trang 1688 giả (trang tự viết,
  * chặn mạng thật bằng route), cửa sổ /desk/kep nhận dữ liệu ở phần # → thêm ứng viên lẻ; gửi lại cùng món → cập nhật.
  */
 test.skip(!process.env.E2E_API, "Cần API + dữ liệu mẫu (E2E_API=1, xem scripts/e2e.sh)");
@@ -21,8 +21,8 @@ test("gửi trang 1688 sang Hàng Chọn: thêm ứng viên lẻ, gửi lại th
   await context.route("https://detail.1688.com/**", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: FIXTURE }));
   await context.route(/alicdn\.com/, (r) => r.fulfill({ contentType: "image/png", body: PNG }));
 
-  // ---- nút ở Cài đặt → Nguồn hàng là một javascript: URL ------------------------------------------------------
-  await page.goto("/desk/cai-dat/nguon-hang");
+  // ---- nút ở Săn hàng → Cài đặt → Nguồn hàng là một javascript: URL ------------------------------------------------------
+  await page.goto("/desk/san-hang/nguon-hang");
   const card = page.getByRole("main").getByRole("region", { name: "Nút Gửi sang Hàng Chọn" });
   const button = card.getByText("Gửi sang Hàng Chọn", { exact: true });
   await expect(button).toBeVisible();

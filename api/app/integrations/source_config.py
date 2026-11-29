@@ -1,4 +1,4 @@
-"""Nguồn hàng chị đặt ở *Cài đặt → Nguồn hàng*: mỗi sàn lấy hàng bằng cách nào + khoá của dịch vụ lấy hàng.
+"""Nguồn hàng chị đặt ở *Săn hàng → Cài đặt → Nguồn hàng*: mỗi sàn lấy hàng bằng cách nào + khoá của dịch vụ lấy hàng.
 
 - Cách lấy hàng của từng sàn (`route`): `mock` (giả lập) · `web` (AI tìm trên web) · driver tài khoản (`onebound`,
   `rakuten`). Lưu ở dòng `app_settings` khoá `source_account.routes` = `{"routes": {sàn: driver}}`.

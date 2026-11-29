@@ -105,12 +105,12 @@ outcome = await control.propose(
 
 Mỗi tích hợp là một interface + nhiều driver, chọn bằng env; **driver mặc định là `mock`** để hệ thống chạy
 trọn vẹn khi chưa có tài khoản thật. Driver thật viết theo tài liệu chính thức, bật khi có khoá.
-Mạng xã hội và sàn: chị nhập khoá + bật chạy thật từng kênh ở *Cài đặt → Mạng xã hội* (`app/integrations/channel_config.py`,
+Mạng xã hội và sàn: chị nhập khoá + bật chạy thật từng kênh ở *Nội dung → Cài đặt → Mạng xã hội* (`app/integrations/channel_config.py`,
 thứ tự **Cài đặt > env**; driver đọc `channel_config.value(kênh, ô)` thay vì `settings.*`), xem [channel-accounts.md](channel-accounts.md).
 
 | Tích hợp | Driver | Dùng cho |
 |---|---|---|
-| `sources` | `mock`, `web` (AI + web search/fetch), `onebound` (1688/Taobao/Tmall, cần khoá), `rakuten` (Rakuten API), `routed` (mỗi sàn một đường, chọn ở *Cài đặt → Nguồn hàng*, xem [source-accounts.md](source-accounts.md)) | Săn hàng, lấy hồ sơ từ link |
+| `sources` | `mock`, `web` (AI + web search/fetch), `onebound` (1688/Taobao/Tmall, cần khoá), `rakuten` (Rakuten API), `routed` (mỗi sàn một đường, chọn ở *Săn hàng → Cài đặt → Nguồn hàng*, xem [source-accounts.md](source-accounts.md)) | Săn hàng, lấy hồ sơ từ link |
 | `social` | `mock`, `meta` (Facebook Page, Instagram, Threads), `tiktok_draft`, `zalo_oa` | Đăng bài, bình luận, tin nhắn |
 | `payments` | `mock`, `sepay` (webhook chuyển khoản VietQR) | Khớp thanh toán |
 | `shipping` | `mock`, `ghn`, `ghtk` | Vận đơn, trạng thái giao |

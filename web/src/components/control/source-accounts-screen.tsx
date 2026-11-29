@@ -13,6 +13,7 @@ import {
   type SourcePlatformCard,
   type SourceProfile,
 } from "@/lib/api/control";
+import { SOURCING_SETTINGS_AREA } from "@/lib/desk-sections";
 import { ClipperCard } from "@/components/sourcing/clipper-card";
 import { SettingsHeader } from "./settings-nav";
 import { SourceProfileSection } from "./source-profile-section";
@@ -20,7 +21,7 @@ import { OwnerOnly } from "./settings-screens";
 import { GuideBox } from "./social-accounts-screen";
 
 /**
- * Cài đặt → Nguồn hàng: mỗi sàn một thẻ — lấy hàng bằng Giả lập / AI tìm trên web / tài khoản dịch vụ (OneBound,
+ * Săn hàng → Cài đặt → Nguồn hàng: mỗi sàn một thẻ — lấy hàng bằng Giả lập / AI tìm trên web / tài khoản dịch vụ (OneBound,
  * Rakuten API); rồi mỗi dịch vụ một thẻ — ô khoá (bí mật chỉ ghi, hiện 4 ký tự cuối), «Kiểm tra kết nối», hướng dẫn và
  * chi phí. Nội dung lấy từ backend `source_config` (xem docs/source-accounts.md). Mỗi sàn (và các nguồn không có thẻ
  * riêng) có «Cấu hình nâng cao» gập sẵn: hồ sơ đọc link và ảnh (`source_profiles`).
@@ -29,10 +30,10 @@ export function SourceAccountsScreen() {
   const { user } = useSession();
   const owner = isOwner(user);
   const { data, isPending, error, refetch } = useSources(owner);
-  if (user && !owner) return <OwnerOnly />;
+  if (user && !owner) return <OwnerOnly area={SOURCING_SETTINGS_AREA} />;
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader />
+      <SettingsHeader area={SOURCING_SETTINGS_AREA} />
       <ClipperCard />
       {isPending ? (
         <SkeletonList rows={4} />

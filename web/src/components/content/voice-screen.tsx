@@ -2,8 +2,10 @@
 
 import { Mic, Plus, Sparkles, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Button, Card, EmptyState, IconButton, Input, PageHeader, SectionLabel, SkeletonList, Textarea, notifySuccess } from "@/components/ui";
+import { Button, Card, EmptyState, IconButton, Input, SectionLabel, SkeletonList, Textarea, notifySuccess } from "@/components/ui";
 import { useSession } from "@/lib/api/auth";
+import { CONTENT_SETTINGS_AREA } from "@/lib/desk-sections";
+import { SettingsHeader } from "@/components/control/settings-nav";
 import { useEditVoice, useLearnVoice, useVoice, type Voice, type VoicePatch } from "@/lib/api/content";
 import { formatDateTime } from "@/lib/format";
 import { useSpeech } from "./use-speech";
@@ -15,7 +17,7 @@ export function VoiceScreen() {
   const owner = session?.role === "owner";
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Giọng của chị" backHref="/desk/noi-dung" />
+      <SettingsHeader area={CONTENT_SETTINGS_AREA} />
       {isPending ? (
         <SkeletonList rows={4} />
       ) : error ? (

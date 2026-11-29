@@ -8,7 +8,7 @@ import { bookmarkletHref } from "@/lib/clipper/bookmarklet";
 export const CLIPPER_CARD_ID = "nut-gui";
 
 /**
- * Cài đặt → Nguồn hàng: nút «Gửi sang Hàng Chọn» để chị kéo lên thanh dấu trang (máy tính). Sàn chặn máy chủ (captcha,
+ * Săn hàng → Cài đặt → Nguồn hàng: nút «Gửi sang Hàng Chọn» để chị kéo lên thanh dấu trang (máy tính). Sàn chặn máy chủ (captcha,
  * bắt đăng nhập) thì chị mở trang món, bấm nút: trình duyệt của chị đọc trang và gửi sang (xem `lib/clipper`).
  */
 export function ClipperCard() {

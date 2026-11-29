@@ -1,4 +1,4 @@
-"""Cài đặt → Nguồn hàng: lưu khoá dịch vụ (mã hoá, chỉ trả dạng che), Cài đặt thắng biến môi trường, kiểm tra kết nối
+"""Săn hàng → Cài đặt → Nguồn hàng: lưu khoá dịch vụ (mã hoá, chỉ trả dạng che), Cài đặt thắng biến môi trường, kiểm tra kết nối
 (lọc khoá trong lời báo lỗi), chọn cách lấy hàng từng sàn mà driver `routed` tuân theo. HTTP đi qua respx, không gọi thật."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Cài đặt → Nguồn hàng → Cấu hình nâng cao: xem hồ sơ (mặc định / đã sửa), sửa có kiểm, khôi phục mặc định,
+"""Săn hàng → Cài đặt → Nguồn hàng → Cấu hình nâng cao: xem hồ sơ (mặc định / đã sửa), sửa có kiểm, khôi phục mặc định,
 «Thử với một link» (tại chỗ, không gọi AI). Chỉ chị (owner)."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Driver `routed`: mỗi sàn đi đường chị chọn ở *Cài đặt → Nguồn hàng* (`source_config.route`).
+"""Driver `routed`: mỗi sàn đi đường chị chọn ở *Săn hàng → Cài đặt → Nguồn hàng* (`source_config.route`).
 
 Tự bật khi chị đã chọn cách lấy hàng cho ít nhất một sàn (`integrations.base.driver_name`); không có thì hệ thống
 dùng thẳng `SOURCES_DRIVER` như trước. Việc không gắn với sàn (xu hướng, giá sàn Việt Nam, link trang lạ) đi

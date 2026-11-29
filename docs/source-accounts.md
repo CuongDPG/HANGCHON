@@ -1,11 +1,11 @@
-# Nối nguồn hàng (Cài đặt → Nguồn hàng)
+# Nối nguồn hàng (Săn hàng → Cài đặt → Nguồn hàng)
 
 Tài liệu cho chị (chủ cửa hàng) và người cài máy chủ: muốn Hàng Chọn săn hàng, đọc link, tìm bằng ảnh trên **sàn thật**
 thì từng sàn đi được đường nào, chị cần **đăng ký gì**, **tốn bao nhiêu**, và **chỗ nào chưa kiểm chứng được**.
 Tra cứu ngày 26/11/2026. **Chưa thử với khoá thật nào.** Nhiều trang chính thức không mở được hôm nay (ghi rõ ở từng mục),
 nên một phần thông tin lấy từ bài viết của bên thứ ba. Lần đầu bật mỗi đường, chị bấm «Kiểm tra kết nối» rồi săn thử một đề nhỏ.
 
-Màn hình: `/desk/cai-dat/nguon-hang` (chỉ chị). Phần trên: mỗi sàn một thẻ. Chị chọn **Giả lập**, **AI tìm trên web**
+Màn hình: `/desk/san-hang/nguon-hang` (chỉ chị). Phần trên: mỗi sàn một thẻ. Chị chọn **Giả lập**, **AI tìm trên web**
 hoặc **Qua <dịch vụ>**. Phần dưới: mỗi dịch vụ cần khoá một thẻ, gồm ô nhập, nút «Kiểm tra kết nối», hướng dẫn từng bước và
 chi phí. Chữ trong thẻ lấy từ `api/app/integrations/source_config.py`.
 
@@ -197,7 +197,7 @@ Dùng khi máy chủ không đọc được trang (1688 bắt captcha, Taobao/Tm
 trang món trên trình duyệt **máy tính** đã đăng nhập sàn, bấm nút trên thanh dấu trang, trình duyệt của chị đọc trang và
 gửi sang. Không tốn lượt AI đọc trang; chỉ tốn một lượt dịch như «Dán link».
 
-**Cài một lần:** *Cài đặt → Nguồn hàng* → thẻ «Nút Gửi sang Hàng Chọn» → kéo nút lên thanh dấu trang (Chrome: bật thanh
+**Cài một lần:** *Săn hàng → Cài đặt → Nguồn hàng* → thẻ «Nút Gửi sang Hàng Chọn» → kéo nút lên thanh dấu trang (Chrome: bật thanh
 dấu trang bằng ⌘⇧B). Ở *Săn hàng*, menu «⋯» có lối tắt tới thẻ này. **Dùng:** mở trang món → bấm nút → cửa sổ nhỏ hiện tên,
 giá, ảnh, số thông số → «Cập nhật ứng viên» (đã có món cùng sàn + mã: mã offer 1688, id Taobao/Tmall, ASIN, mã Rakuten; trang
 lạ thì cùng link) hoặc chọn đề rồi «Thêm vào đề» / «Thêm ứng viên lẻ». Chưa đăng nhập bàn làm việc thì cửa sổ mời đăng nhập

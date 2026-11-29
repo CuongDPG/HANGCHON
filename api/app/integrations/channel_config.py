@@ -1,4 +1,4 @@
-"""Tài khoản kênh chị nối ở *Cài đặt → Mạng xã hội*: thông tin từng kênh + công tắc giả lập ↔ thật.
+"""Tài khoản kênh chị nối ở *Nội dung → Cài đặt → Mạng xã hội*: thông tin từng kênh + công tắc giả lập ↔ thật.
 
 Thứ tự lấy giá trị: **Cài đặt (CSDL) > biến môi trường > trống**. Công tắc chạy thật/giả lập của một kênh trong CSDL thắng
 `SOCIAL_CHANNEL_DRIVERS` / `SOCIAL_DRIVER` / `MARKETPLACES_DRIVER`; kênh chưa đặt công tắc thì theo biến môi trường.
@@ -449,7 +449,7 @@ async def read_all(db: AsyncSession) -> dict[str, dict[str, Any]]:
 
 async def refresh(db: AsyncSession | None = None) -> None:
     from app.core.db import SessionLocal
-    from app.integrations import source_config  # nguồn hàng (Cài đặt → Nguồn hàng) đọc lại cùng nhịp
+    from app.integrations import source_config  # nguồn hàng (Săn hàng → Cài đặt → Nguồn hàng) đọc lại cùng nhịp
 
     if db is not None:
         raw = await read_all(db)

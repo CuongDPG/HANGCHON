@@ -3,6 +3,7 @@
 import { DeskMoreMenu } from "@/components/desk/desk-more-menu";
 import { PageHeader, Tabs } from "@/components/ui";
 import { isOwner, useSession } from "@/lib/api/auth";
+import { SOURCING_SETTINGS } from "@/lib/desk-sections";
 import { useBriefs, useDemand, useTrends } from "@/lib/api/sourcing";
 import { useUrlParam } from "@/lib/use-url-param";
 import { BriefComposer } from "./brief-composer";
@@ -25,8 +26,8 @@ export function SourcingScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Săn hàng"
-        actions={<DeskMoreMenu items={[owner && { label: "Nút Gửi sang Hàng Chọn", href: `/desk/cai-dat/nguon-hang#${CLIPPER_CARD_ID}` }]} />}
-        settings={{ href: "/desk/san-hang/khung-cham", label: "Khung chấm điểm" }}
+        actions={<DeskMoreMenu items={[owner && { label: "Nút Gửi sang Hàng Chọn", href: `/desk/san-hang/nguon-hang#${CLIPPER_CARD_ID}` }]} />}
+        settings={SOURCING_SETTINGS}
       />
       <Tabs
         aria-label="Khu săn hàng"
