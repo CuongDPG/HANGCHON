@@ -185,6 +185,6 @@ async def _ai_cost(ctx: CommandContext, _: None) -> CommandResult:
     most = "; tốn nhất: " + ", ".join(f"{t['label']} {format_vnd(t['cost_vnd'])}" for t in top) if top else ""
     return CommandResult(
         message=f"Tháng {c['month']} AI đã dùng {format_vnd(c['spent_vnd'])}{budget}, {c['run_count']} lần gọi{most}.",
-        href="/desk/tu-chu/chi-phi-ai",
+        href="/desk/tro-giup-ai/chi-phi",
         data={"spent_vnd": c["spent_vnd"], "budget_vnd": c["budget_vnd"], "month": c["month"]},
     )

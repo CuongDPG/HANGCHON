@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 
 /**
- * Cài đặt → «AI và khoá API» trên API thật có dữ liệu mẫu (scripts/e2e.sh tự dựng, AI_PROVIDER=fake).
+ * Trợ giúp AI → «Nhà cung cấp» (link cũ Cài đặt → AI chuyển về đây) trên API thật có dữ liệu mẫu (scripts/e2e.sh tự dựng, AI_PROVIDER=fake).
  * Không gọi dịch vụ AI thật: khoá chỉ được lưu sẵn (không chuyển provider), «Kiểm tra kết nối» chạy với AI giả.
  */
 test.skip(!process.env.E2E_API, "Cần API + dữ liệu mẫu (E2E_API=1, xem scripts/e2e.sh)");
@@ -12,6 +12,7 @@ const OWNER = { email: process.env.E2E_OWNER_EMAIL ?? "chi@hangchon.local", pass
 // khoá giả dạng thật, không phải khoá của ai
 const KEY = "sk-ant-e2e-0000000000000000000000000000-WXYZ";
 const main = (page: Page) => page.getByRole("main");
+const sections = (page: Page) => main(page).getByRole("navigation", { name: "Mục trong khu" });
 
 async function login(page: Page, email: string, password: string, landing = "Hôm nay") {
   await page.goto("/desk/dang-nhap");
@@ -30,9 +31,9 @@ test("chị nhập khoá, lưu, thấy khoá bị che; kiểm tra kết nối v�
   test.skip(info.project.name !== "mobile", "luồng ghi dữ liệu chỉ chạy một lần");
   await login(page, OWNER.email, OWNER.password);
 
-  await page.goto("/desk/cai-dat");
-  await main(page).getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "AI", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "AI", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goto("/desk/tro-giup-ai");
+  await sections(page).getByRole("link", { name: "Nhà cung cấp", exact: true }).click();
+  await expect(sections(page).getByRole("heading", { level: 1, name: "Nhà cung cấp" })).toBeVisible();
   await expect(main(page).getByText("Đang dùng: AI giả")).toBeVisible();
 
   // nhập khoá Anthropic, chỉ lưu sẵn (không chuyển provider → các bài khác vẫn chạy AI giả)
@@ -87,7 +88,7 @@ test("người phụ giúp không thấy, không vào được cấu hình AI", 
   const tabs = main(helper).getByRole("navigation", { name: "Mục cài đặt" });
   await expect(tabs.getByRole("link", { name: "Tích hợp" })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "AI", exact: true })).toHaveCount(0);
-  await helper.goto("/desk/cai-dat/ai");
+  await helper.goto("/desk/tro-giup-ai/nha-cung-cap");
   await expect(main(helper).getByText("Chỉ chị (chủ cửa hàng) xem được phần này")).toBeVisible();
   expect((await helper.request.get("/api/desk/control/ai/config")).status()).toBe(403);
   expect((await helper.request.patch("/api/desk/control/ai/config", { data: { provider: "fake" } })).status()).toBe(403);
@@ -96,8 +97,9 @@ test("người phụ giúp không thấy, không vào được cấu hình AI", 
 
 test("màn cấu hình AI gọn ở 390px và 1280px", async ({ page }, info) => {
   await login(page, OWNER.email, OWNER.password);
-  await page.goto("/desk/cai-dat/ai");
-  await expect(page.getByRole("main").getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "AI", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goto("/desk/cai-dat/ai"); // link cũ
+  await expect(page).toHaveURL(/\/desk\/tro-giup-ai\/nha-cung-cap$/);
+  await expect(sections(page).getByRole("heading", { level: 1, name: "Nhà cung cấp" })).toBeVisible();
   await expect(main(page).getByRole("combobox", { name: "Nhà cung cấp AI" })).toBeVisible();
   await pickProvider(page, /Anthropic/);
   await expect(main(page).getByLabel("Khoá API")).toBeVisible();

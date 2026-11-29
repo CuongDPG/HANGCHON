@@ -4,15 +4,15 @@ import { DeskPageFallback } from "@/components/desk/desk-page-fallback";
 
 export const metadata = { title: "Giá vốn về tay" };
 
-export default function Page({ params }: PageProps<"/desk/nguon-cung/gia-von/[id]">) {
+export default function Page({ params }: PageProps<"/desk/nhap-hang/gia-von/[id]">) {
   return (
-    <Suspense fallback={<DeskPageFallback backHref="/desk/nguon-cung?tab=gia-von" />}>
+    <Suspense fallback={<DeskPageFallback backHref="/desk/nhap-hang?tab=gia-von" />}>
       <Inner params={params} />
     </Suspense>
   );
 }
 
-async function Inner({ params }: { params: PageProps<"/desk/nguon-cung/gia-von/[id]">["params"] }) {
+async function Inner({ params }: { params: PageProps<"/desk/nhap-hang/gia-von/[id]">["params"] }) {
   const { id } = await params;
   return <CostScreen candidateId={id} />;
 }

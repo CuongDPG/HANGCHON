@@ -81,3 +81,35 @@ export function useLogout() {
     },
   });
 }
+
+/* ---------- tiện ích ghim lên thanh dưới (riêng từng người, lưu ở máy chủ) ---------- */
+
+const navPinsKey = ["auth", "nav-pins"] as const;
+type NavPins = { pins: string[] | null };
+
+/** Khoá các tiện ích chị đã ghim; `null` = chưa ghim bao giờ (dùng mặc định), `undefined` = đang tải. */
+export function useNavPins(enabled = true) {
+  return useQuery({
+    queryKey: navPinsKey,
+    queryFn: () => api.get<NavPins>("/api/desk/auth/me/nav-pins"),
+    enabled,
+    staleTime: 5 * 60_000,
+    meta: { silentError: true },
+  }).data?.pins;
+}
+
+export function useSaveNavPins() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (pins: string[]) => api.patch<NavPins>("/api/desk/auth/me/nav-pins", { pins }),
+    // đổi ngay trên thanh dưới, lỗi thì trả lại như cũ
+    onMutate: async (pins) => {
+      await qc.cancelQueries({ queryKey: navPinsKey });
+      const prev = qc.getQueryData<NavPins>(navPinsKey);
+      qc.setQueryData<NavPins>(navPinsKey, { pins });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(navPinsKey, ctx?.prev),
+    onSuccess: (data) => qc.setQueryData(navPinsKey, data),
+  });
+}

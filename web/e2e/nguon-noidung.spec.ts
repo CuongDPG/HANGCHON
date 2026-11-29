@@ -13,11 +13,11 @@ const EMAIL = process.env.E2E_OWNER_EMAIL ?? "chi@hangchon.local";
 const PASSWORD = process.env.E2E_OWNER_PASSWORD ?? "doimatkhau";
 
 async function login(page: Page) {
-  await page.goto("/desk/dang-nhap?next=/desk/nguon-cung");
+  await page.goto("/desk/dang-nhap?next=/desk/nhap-hang");
   await page.getByLabel("Email").fill(EMAIL);
   await page.getByLabel("Mật khẩu").fill(PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await page.waitForURL((u) => u.pathname.startsWith("/desk/nguon-cung"));
+  await page.waitForURL((u) => u.pathname.startsWith("/desk/nhap-hang"));
 }
 
 // ảnh JPEG nhỏ (8×8, xám nhạt) làm ảnh nhãn gốc
@@ -31,7 +31,7 @@ test("chứng từ: AI đọc, chị sửa; trang sản phẩm: chặn chữ «c
   const pos = await (await page.request.get("/api/desk/supply/purchase-orders?kind=batch&size=5")).json();
   const po = pos.items[0];
   expect(po, "dữ liệu mẫu cần một đơn đặt lô").toBeTruthy();
-  await page.goto(`/desk/nguon-cung/don/${po.id}`);
+  await page.goto(`/desk/nhap-hang/don/${po.id}`);
   const main = page.getByRole("main");
 
   const filename = `nhan-e2e-${info.project.name}.jpg`;

@@ -41,14 +41,14 @@ export function POScreen({ id }: { id: string }) {
   if (isPending)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader loading backHref="/desk/nguon-cung?tab=don" />
+        <PageHeader loading backHref="/desk/nhap-hang?tab=don" />
         <SkeletonList rows={3} />
       </div>
     );
   if (error)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title="Không mở được đơn" backHref="/desk/nguon-cung?tab=don" />
+        <PageHeader title="Không mở được đơn" backHref="/desk/nhap-hang?tab=don" />
         <EmptyState tone="error" title="Chưa tải được" description={error.message} />
       </div>
     );
@@ -80,7 +80,7 @@ function PODetail({ po }: { po: PurchaseOrder }) {
       <PageHeader
         title={po.candidate_title ?? po.lines[0]?.description ?? po.code}
         badge={<POStatusBadge status={po.status} />}
-        backHref="/desk/nguon-cung?tab=don"
+        backHref="/desk/nhap-hang?tab=don"
       />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[14px] text-ink-2">
@@ -94,7 +94,7 @@ function PODetail({ po }: { po: PurchaseOrder }) {
         <Card>
           <DataList
             items={[
-              { label: "Nhà cung cấp", value: po.supplier_id ? <Link className="text-accent hover:underline" href={`/desk/nguon-cung/ncc/${po.supplier_id}`}>{po.supplier_name}</Link> : "Chưa rõ" },
+              { label: "Nhà cung cấp", value: po.supplier_id ? <Link className="text-accent hover:underline" href={`/desk/nhap-hang/ncc/${po.supplier_id}`}>{po.supplier_name}</Link> : "Chưa rõ" },
               ...(po.agent_name ? [{ label: "Mua hộ qua", value: po.agent_name }] : []),
               { label: "Số lượng", value: `${qty} cái` },
               { label: "Tiền hàng", value: moneyAmount(po.subtotal_amount, po.currency) },
@@ -221,7 +221,7 @@ function PODetail({ po }: { po: PurchaseOrder }) {
         <section className="flex flex-col gap-2">
           <SectionLabel>Lô hàng về</SectionLabel>
           {po.inbound.map((s) => (
-            <Link key={s.id} href={`/desk/nguon-cung/lo/${s.id}`} className="rounded-md border border-line bg-surface p-3 hover:border-ink-3">
+            <Link key={s.id} href={`/desk/nhap-hang/lo/${s.id}`} className="rounded-md border border-line bg-surface p-3 hover:border-ink-3">
               <span className="font-semibold">{INBOUND_LABELS[s.status]}</span>
               <span className="text-[14px] text-ink-2">
                 {s.tracking_code ? ` · ${s.tracking_code}` : ""}

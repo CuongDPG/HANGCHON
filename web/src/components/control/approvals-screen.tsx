@@ -16,14 +16,15 @@ import {
   useConfirm,
 } from "@/components/ui";
 import { isOwner, useSession } from "@/lib/api/auth";
-import { useApprovalGroups, useApprovals, useApproveBatch, type ApprovalItem } from "@/lib/api/control";
+import { useApprovalGroups, useApprovals, useApproveBatch, usePendingCount, type ApprovalItem } from "@/lib/api/control";
+import { reminderSections } from "@/lib/desk-sections";
 import { useUrlParam } from "@/lib/use-url-param";
 import { ApprovalRow } from "./approval-row";
 import { ApprovalSheet } from "./approval-sheet";
 
 type Tab = "pending" | "done";
 
-/** Hàng chờ duyệt (i2): lọc theo loại việc, duyệt hàng loạt các việc cùng loại, xem lại việc đã xử lý. */
+/** Nhắc việc → «Chờ duyệt» (i2): lọc theo loại việc, duyệt hàng loạt các việc cùng loại, xem lại việc đã xử lý. */
 export function ApprovalsScreen() {
   const params = useSearchParams();
   const [tab, setTab] = useUrlParam<Tab>("tab", "pending", ["pending", "done"]);
@@ -40,6 +41,7 @@ export function ApprovalsScreen() {
   );
   const batch = useApproveBatch();
   const totalPending = groups.data?.reduce((n, g) => n + g.count, 0);
+  const pendingCount = usePendingCount();
   const group = groups.data?.find((g) => g.action === action);
   const items = list.data?.items ?? [];
   const canBatch = isOwner(user) && tab === "pending" && group && !group.locked && items.length >= 2;
@@ -60,7 +62,8 @@ export function ApprovalsScreen() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Chờ duyệt"
+        sections={reminderSections(pendingCount ?? totalPending)}
+        active="approvals"
         actions={
           canBatch ? (
             <Button size="sm" icon={<CheckCheck className="size-4" />} loading={batch.isPending} onClick={approveAll}>

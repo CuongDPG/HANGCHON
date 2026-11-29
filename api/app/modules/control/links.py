@@ -23,8 +23,8 @@ DIRECT = {
     "orders": "/desk/don-hang/{id}",
     "inventory_items": "/desk/don-hang/van-hanh",
     "payments": "/desk/don-hang/van-hanh",
-    "purchase_orders": "/desk/nguon-cung/don/{id}",
-    "supplier_messages": "/desk/nguon-cung",
+    "purchase_orders": "/desk/nhap-hang/don/{id}",
+    "supplier_messages": "/desk/nhap-hang",
     "threads": "/desk/khach/hoi-thoai/{id}",
     "customers": "/desk/khach/so-khach/{id}",
     "broadcasts": "/desk/khach/khach-quen",
@@ -37,7 +37,7 @@ DIRECT = {
     "scheduled_posts": "/desk/noi-dung/lich",
     "trial_notes": "/desk/ban-chon",
     "taste_profiles": "/desk/ban-chon/gu",
-    "weekly_reports": "/desk/bao-cao",
+    "weekly_reports": "/desk/so-sach/bao-cao",
     "invoices": "/desk/so-sach",
 }
 
@@ -45,11 +45,11 @@ DIRECT = {
 VIA: dict[str, list[tuple[str, str]]] = {
     "assessments": [("candidate_id", "/desk/san-hang/ung-vien/{v}")],
     "selection_decisions": [("candidate_id", "/desk/ban-chon/{v}")],
-    "price_proposals": [("candidate_id", "/desk/nguon-cung/gia-von/{v}"), ("product_id", "/desk/san-pham/{v}")],
+    "price_proposals": [("candidate_id", "/desk/nhap-hang/gia-von/{v}"), ("product_id", "/desk/san-pham/{v}")],
     "returns": [("order_id", "/desk/don-hang/{v}")],
     "content_drafts": [("product_id", "/desk/noi-dung/san-pham/{v}"), ("drop_id", "/desk/noi-dung/dot/{v}")],
     "product_images": [("product_id", "/desk/san-pham/{v}")],
-    "purchase_order_lines": [("purchase_order_id", "/desk/nguon-cung/don/{v}")],
+    "purchase_order_lines": [("purchase_order_id", "/desk/nhap-hang/don/{v}")],
 }
 
 

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Paginated } from "./client";
 
-/** Nguồn cung và giá vốn (d1–d7) — khớp `/api/desk/supply/**`. Số thập phân từ API là chuỗi (Decimal). */
+/** Nhập hàng và giá vốn (d1–d7) — khớp `/api/desk/supply/**`. Số thập phân từ API là chuỗi (Decimal). */
 
 type Dec = string | number;
 export const num = (v: Dec | null | undefined): number => (v === null || v === undefined || v === "" ? 0 : Number(v));

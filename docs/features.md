@@ -46,7 +46,7 @@ Phần của chị. Hệ thống chỉ ghi lại và sắp xếp.
 | c5 | Bộ nguyên tắc của chị | Chị quyết | 2 | Lưu nguyên tắc chọn theo từng nhóm hàng để AI lọc từ đầu. |
 | c6 | AI học gu chị | AI tự làm | 3 | Sau mỗi lần chọn hoặc loại, AI chỉnh cách xếp hạng ứng viên cho giống mắt chị hơn. |
 
-## Nguồn cung và giá vốn
+## Nhập hàng (nguồn cung) và giá vốn
 
 Từ lúc hỏi giá tới lúc hàng về tới nhà.
 

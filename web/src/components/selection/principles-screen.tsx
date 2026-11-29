@@ -11,7 +11,6 @@ import {
   EmptyState,
   IconButton,
   InlineSelect,
-  PageHeader,
   SectionLabel,
   Segmented,
   Sheet,
@@ -21,6 +20,8 @@ import {
   notifySuccess,
   useConfirm,
 } from "@/components/ui";
+import { SettingsHeader } from "@/components/control/settings-nav";
+import { SELECTION_SETTINGS_AREA } from "@/lib/desk-sections";
 import {
   PRINCIPLE_LABELS,
   useCategories,
@@ -51,9 +52,8 @@ export function PrinciplesScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Nguyên tắc chọn hàng"
-        backHref="/desk/ban-chon"
+      <SettingsHeader
+        area={SELECTION_SETTINGS_AREA}
         actions={
           <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing("new")}>
             Thêm

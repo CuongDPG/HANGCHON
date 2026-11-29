@@ -1,18 +1,17 @@
 "use client";
 
-import { MoreHorizontal, RotateCw, WifiOff } from "lucide-react";
+import { Grid2x2, RotateCw, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
-import { useSession } from "@/lib/api/auth";
+import { useNavPins, useSession } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { DESK_MORE_NAV, DESK_PRIMARY_NAV, DESK_PUBLIC_ROUTES, findDeskNav } from "@/lib/desk-nav";
+import { DESK_PUBLIC_ROUTES, UTILITIES_HREF, findDeskNav, pinnedNav } from "@/lib/desk-nav";
 import { CommandProvider } from "./command-sheet";
 import { DESK_FRAME, DeskTopBar } from "./desk-topbar";
-import { MoreSheet } from "./more-sheet";
 
 /**
  * Khung bàn làm việc: chặn khi chưa đăng nhập, điều hướng dưới (điện thoại) / hàng menu trên (máy tính), nút «Nói với AI»
@@ -23,8 +22,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, status, error, refetch } = useSession();
-  const [moreOpen, setMoreOpen] = useState(false);
   const active = findDeskNav(pathname);
+  const pins = useNavPins(status === "authenticated");
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -69,9 +68,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
             {children}
           </div>
         </main>
-        <DeskTabBar activeKey={active?.key} onMore={() => setMoreOpen(true)} />
+        <DeskTabBar activeKey={active?.key} pins={pins} />
       </CommandProvider>
-      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} activeKey={active?.key} user={user} />
     </div>
   );
 }
@@ -103,38 +101,35 @@ export function DeskShellFallback() {
       <main data-desk className={MAIN_CLASS}>
         <ContentLoading />
       </main>
-      <DeskTabBar onMore={() => {}} />
+      <DeskTabBar />
     </div>
   );
 }
 
-function DeskTabBar({ activeKey, onMore }: { activeKey?: string; onMore: () => void }) {
-  const moreActive = DESK_MORE_NAV.some((i) => i.key === activeKey);
+/**
+ * Thanh dưới điện thoại: tối đa 4 tiện ích chị ghim (mặc định Nhắc việc, Săn hàng, Bàn chọn, Nội dung) + ô «Tiện ích»
+ * mở trang mọi khu. Đang ở khu chưa ghim (hoặc trang Tiện ích) thì ô «Tiện ích» sáng.
+ */
+function DeskTabBar({ activeKey, pins }: { activeKey?: string; pins?: string[] | null }) {
+  const items = pinnedNav(pins);
+  const utilitiesActive = !items.some((i) => i.key === activeKey);
   const cell = "relative flex h-full w-full flex-col items-center justify-center gap-1 px-0.5 text-[11px] leading-none transition-colors";
+  const cells = [
+    ...items.map((i) => ({ key: i.key, href: i.href, label: i.label, Icon: i.icon, on: i.key === activeKey })),
+    { key: "utilities", href: UTILITIES_HREF, label: "Tiện ích", Icon: Grid2x2, on: utilitiesActive },
+  ];
   return (
     <nav aria-label="Điều hướng" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-safe md:hidden">
-      {/* 6 mục chính + «Thêm» ở 390px: ô co theo độ dài chữ (flex-auto) thay vì chia đều, để «Sản phẩm», «Nội dung» không chạm nhau */}
       <ul className="flex h-tabbar">
-        {DESK_PRIMARY_NAV.map((item) => {
-          const on = item.key === activeKey;
-          const Icon = item.icon;
-          return (
-            <li key={item.key} className="min-w-0 flex-auto">
-              <Link href={item.href} aria-current={on ? "page" : undefined} className={cn(cell, on ? "font-semibold text-accent" : "text-ink-2")}>
-                {on ? <span aria-hidden className="absolute inset-x-3 top-0 h-0.5 bg-accent" /> : null}
-                <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} aria-hidden />
-                <span className="whitespace-nowrap">{item.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-        <li className="min-w-0 flex-auto">
-          <button type="button" onClick={onMore} aria-haspopup="dialog" className={cn(cell, moreActive ? "font-semibold text-accent" : "text-ink-2")}>
-            {moreActive ? <span aria-hidden className="absolute inset-x-3 top-0 h-0.5 bg-accent" /> : null}
-            <MoreHorizontal className="size-[22px]" strokeWidth={moreActive ? 2.2 : 1.8} aria-hidden />
-            Thêm
-          </button>
-        </li>
+        {cells.map(({ key, href, label, Icon, on }) => (
+          <li key={key} className="min-w-0 flex-1">
+            <Link href={href} aria-current={on ? "page" : undefined} className={cn(cell, on ? "font-semibold text-accent" : "text-ink-2")}>
+              {on ? <span aria-hidden className="absolute inset-x-3 top-0 h-0.5 bg-accent" /> : null}
+              <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.8} aria-hidden />
+              <span className="whitespace-nowrap">{label}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );

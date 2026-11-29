@@ -13,12 +13,12 @@ const OWNER = { email: process.env.E2E_OWNER_EMAIL ?? "chi@hangchon.local", pass
 
 /** Mỗi khu: các mục tầng 1 (khu chỉ có tiêu đề thì một mục). */
 const SECTIONS: Record<string, string[]> = {
-  "Hôm nay": ["/desk"],
+  "Nhắc việc": ["/desk", "/desk/duyet"],
   "Săn hàng": ["/desk/san-hang"],
   "Bàn chọn": ["/desk/ban-chon"],
+  "Nhập hàng": ["/desk/nhap-hang?tab=ncc", "/desk/nhap-hang?tab=gia-von", "/desk/nhap-hang", "/desk/nhap-hang?tab=lo-hang", "/desk/nhap-hang?tab=chung-tu"],
   "Sản phẩm": ["/desk/san-pham", "/desk/san-pham/dot", "/desk/san-pham/danh-gia", "/desk/san-pham/nho-tim"],
   "Nội dung": ["/desk/noi-dung", "/desk/noi-dung/lich", "/desk/noi-dung/video", "/desk/noi-dung/livestream", "/desk/noi-dung/so-lieu"],
-  Khách: ["/desk/khach", "/desk/khach/so-khach", "/desk/khach/khach-quen", "/desk/khach/dung-thu"],
   "Đơn hàng": [
     "/desk/don-hang",
     "/desk/don-hang/van-hanh?tab=tien",
@@ -26,14 +26,19 @@ const SECTIONS: Record<string, string[]> = {
     "/desk/don-hang/van-hanh?tab=ton",
     "/desk/don-hang/van-hanh?tab=san",
   ],
-  "Nguồn cung": ["/desk/nguon-cung?tab=ncc", "/desk/nguon-cung?tab=gia-von", "/desk/nguon-cung", "/desk/nguon-cung?tab=lo-hang", "/desk/nguon-cung?tab=chung-tu"],
-  "Chờ duyệt": ["/desk/duyet"],
-  "Mức tự chủ": ["/desk/tu-chu", "/desk/tu-chu/chi-phi-ai"],
-  "Nhật ký AI": ["/desk/nhat-ky-ai", "/desk/nhat-ky-ai?tab=luu-vet"],
-  "Báo cáo": ["/desk/bao-cao"],
-  "Sổ sách": ["/desk/so-sach", "/desk/so-sach?tab=chi-phi", "/desk/so-sach?tab=hoa-don"],
+  Khách: ["/desk/khach", "/desk/khach/so-khach", "/desk/khach/khach-quen", "/desk/khach/dung-thu"],
+  "Sổ sách": ["/desk/so-sach", "/desk/so-sach?tab=chi-phi", "/desk/so-sach?tab=hoa-don", "/desk/so-sach/bao-cao"],
+  "Trợ giúp AI": [
+    "/desk/tro-giup-ai",
+    "/desk/tro-giup-ai/chi-phi",
+    "/desk/tro-giup-ai/nhat-ky",
+    "/desk/tro-giup-ai/nhat-ky?tab=luu-vet",
+    "/desk/tro-giup-ai/nha-cung-cap",
+  ],
+  "Tiện ích": ["/desk/tien-ich"],
   "Cài đặt": ["/desk/cai-dat/cua-hang", "/desk/cai-dat/tich-hop", "/desk/cai-dat/tai-khoan"],
   "Cài đặt săn hàng": ["/desk/san-hang/khung-cham", "/desk/san-hang/nguon-hang"],
+  "Cài đặt bàn chọn": ["/desk/ban-chon/nguyen-tac", "/desk/ban-chon/gu", "/desk/ban-chon/cai-dat"],
   "Cài đặt nội dung": ["/desk/noi-dung/giong", "/desk/noi-dung/kenh-ban"],
   "Cài đặt đơn hàng": ["/desk/don-hang/mau-tin", "/desk/don-hang/nhan-tien", "/desk/don-hang/phi-giao", "/desk/don-hang/nguong-ton"],
 };

@@ -39,7 +39,7 @@ import { POStatusBadge, UploadSheet } from "./shared";
 
 type Tab = (typeof SUPPLY_SECTIONS)[number]["key"];
 
-/** Nguồn cung (d1–d7): đơn đặt mẫu/lô, lô hàng về, sổ nhà cung cấp, giá vốn, chứng từ nguồn gốc. */
+/** Nhập hàng (d1–d7): đơn đặt mẫu/lô, lô hàng về, sổ nhà cung cấp, giá vốn, chứng từ nguồn gốc. */
 export function SupplyScreen() {
   const params = useSearchParams();
   const t = params.get("tab");
@@ -52,7 +52,7 @@ export function SupplyScreen() {
       <PageHeader
         sections={SUPPLY_SECTIONS.map((x) => (x.key === "chung-tu" ? { ...x, count: warnings.data?.length || undefined } : x))}
         active={tab}
-        settings={{ href: "/desk/nguon-cung/cai-dat", label: "Tham số giá vốn" }}
+        settings={{ href: "/desk/nhap-hang/cai-dat", label: "Tham số giá vốn" }}
       />
       {tab === "don" ? <OrdersTab candidateId={candidate} /> : null}
       {tab === "lo-hang" ? <InboundTab /> : null}
@@ -79,7 +79,7 @@ function OrdersTab({ candidateId }: { candidateId: string | null }) {
     <ul className="flex flex-col gap-2">
       {data.items.map((po) => (
         <li key={po.id}>
-          <CardLink href={`/desk/nguon-cung/don/${po.id}`}>
+          <CardLink href={`/desk/nhap-hang/don/${po.id}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[13px] text-ink-2">
@@ -122,7 +122,7 @@ function InboundTab() {
         const step = s.status === "problem" ? 0 : INBOUND_FLOW.indexOf(s.status) + 1;
         return (
           <li key={s.id}>
-            <CardLink href={`/desk/nguon-cung/lo/${s.id}`}>
+            <CardLink href={`/desk/nhap-hang/lo/${s.id}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[13px] text-ink-2">
@@ -179,7 +179,7 @@ function SuppliersTab() {
         <ul className="flex flex-col gap-2">
           {data.items.map((s) => (
             <li key={s.id}>
-              <CardLink href={`/desk/nguon-cung/ncc/${s.id}`}>
+              <CardLink href={`/desk/nhap-hang/ncc/${s.id}`}>
                 <div className="flex items-center gap-3">
                   <div className="grid size-12 shrink-0 place-items-center rounded-md bg-soft font-display text-lg font-bold tabular-nums">
                     {s.trust_score ?? "–"}
@@ -280,7 +280,7 @@ function CostTab() {
     <ul className="flex flex-col gap-2">
       {data.items.map((s) => (
         <li key={s.id}>
-          <CardLink href={`/desk/nguon-cung/gia-von/${s.candidate_id}`}>
+          <CardLink href={`/desk/nhap-hang/gia-von/${s.candidate_id}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="truncate text-[15px] font-semibold">{s.candidate_title ?? "Món đã xoá"}</h3>
@@ -322,7 +322,7 @@ function DocsTab() {
             <li key={w.purchase_order_id} className="rounded-md border border-line border-l-[3px] border-l-review bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <Link href={`/desk/nguon-cung/don/${w.purchase_order_id}`} className="text-[15px] font-semibold hover:underline">
+                  <Link href={`/desk/nhap-hang/don/${w.purchase_order_id}`} className="text-[15px] font-semibold hover:underline">
                     {w.po_code}
                   </Link>
                   <p className="text-[14px] text-ink-2">{w.supplier_name ?? "—"}</p>

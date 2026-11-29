@@ -20,11 +20,11 @@ test("Cài đặt mở tab đầu, đi qua các tab bằng thanh tab", async ({ 
   await page.goto("/desk/cai-dat");
   await expect(page).toHaveURL(/\/desk\/cai-dat\/cua-hang$/);
   await expect(page.getByRole("main").getByRole("navigation", { name: "Mục cài đặt" }).getByRole("link", { name: "Cửa hàng", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(tabs(page).getByRole("link")).toHaveText(["Cửa hàng", "Tích hợp", "AI", "Người phụ giúp", "Tài khoản", "Sao lưu"]);
+  await expect(tabs(page).getByRole("link")).toHaveText(["Cửa hàng", "Tích hợp", "Người phụ giúp", "Tài khoản", "Sao lưu"]);
   await expect(tabs(page).getByRole("link", { name: "Cửa hàng" })).toHaveAttribute("aria-current", "page");
 
   await expect(page.getByRole("heading", { level: 1, name: "Cài đặt" })).toBeVisible();
-  for (const tab of ["Tích hợp", "AI", "Tài khoản", "Sao lưu"]) {
+  for (const tab of ["Tích hợp", "Tài khoản", "Sao lưu"]) {
     await tabs(page).getByRole("link", { name: tab, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Cài đặt" })).toBeVisible();
     await expect(tabs(page).getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page");

@@ -64,6 +64,19 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=8, max_length=200)
 
 
+NavKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+
+
+class NavPinsIn(BaseModel):
+    """Tiện ích ghim lên thanh dưới (điện thoại): khoá mục điều hướng desk, tối đa 4 (rỗng = không ghim mục nào)."""
+
+    pins: list[NavKey] = Field(max_length=4)
+
+
+class NavPinsOut(BaseModel):
+    pins: list[str] | None  # None = chưa ghim → web dùng mặc định
+
+
 # ---- hàng chờ / nhật ký ------------------------------------------------------------------------------------------
 
 

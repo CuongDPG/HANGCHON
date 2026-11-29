@@ -14,7 +14,8 @@ import {
   SkeletonList,
   StatTile,
 } from "@/components/ui";
-import { useToday, type ApprovalItem, type Stat } from "@/lib/api/control";
+import { usePendingCount, useToday, type ApprovalItem, type Stat } from "@/lib/api/control";
+import { reminderSections } from "@/lib/desk-sections";
 import { formatNumber, formatVndCompact } from "@/lib/format";
 import { ApprovalRow } from "./approval-row";
 import { ApprovalSheet } from "./approval-sheet";
@@ -29,15 +30,16 @@ function statValue(s: Stat): string {
   return formatNumber(s.value);
 }
 
-/** «Hôm nay» (i1): việc chờ chị ở trên, việc AI đã tự làm ở dưới, rồi số liệu trong ngày. */
+/** Nhắc việc → «Hôm nay» (i1): việc chờ chị ở trên, việc AI đã tự làm ở dưới, rồi số liệu trong ngày. */
 export function TodayScreen() {
   const { data, isPending, error, refetch, isRefetching } = useToday();
   const [open, setOpen] = useState<ApprovalItem | null>(null);
+  const sections = reminderSections(usePendingCount());
 
   if (isPending) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title="Hôm nay" />
+        <PageHeader sections={sections} active="today" />
         <Skeleton className="h-4 w-32" />
         <SkeletonList rows={3} />
         <Skeleton className="h-24 w-full" />
@@ -47,7 +49,7 @@ export function TodayScreen() {
   if (error) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title="Hôm nay" />
+        <PageHeader sections={sections} active="today" />
         <EmptyState
           tone="error"
           title="Chưa tải được màn hình Hôm nay"
@@ -71,7 +73,7 @@ export function TodayScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Hôm nay" />
+      <PageHeader sections={sections} active="today" />
 
       {costWarn ? (
         <Card tone={cost.used_pct >= 100 ? "danger" : "accent"} className="flex items-start gap-3">
@@ -82,7 +84,7 @@ export function TodayScreen() {
             </p>
             <p className="text-ink-2">
               {formatVndCompact(cost.spent_vnd)} / {formatVndCompact(cost.budget_vnd)}.{" "}
-              <Link href="/desk/tu-chu/chi-phi-ai" className="font-semibold text-accent">
+              <Link href="/desk/tro-giup-ai/chi-phi" className="font-semibold text-accent">
                 Xem chi tiết →
               </Link>
             </p>
@@ -119,7 +121,7 @@ export function TodayScreen() {
       <Card tone="soft" className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <LevelTag level="auto">AI đã tự làm · {data.ai_done.auto_total} việc</LevelTag>
-          <Link href="/desk/nhat-ky-ai?ngay=hom-nay" className="shrink-0 text-[14px] font-semibold text-accent">
+          <Link href="/desk/tro-giup-ai/nhat-ky?ngay=hom-nay" className="shrink-0 text-[14px] font-semibold text-accent">
             Nhật ký →
           </Link>
         </div>
@@ -128,7 +130,7 @@ export function TodayScreen() {
             {data.ai_done.groups.map((g) => (
               <li key={g.action}>
                 <Link
-                  href={`/desk/nhat-ky-ai?ngay=hom-nay&action=${encodeURIComponent(g.action)}`}
+                  href={`/desk/tro-giup-ai/nhat-ky?ngay=hom-nay&action=${encodeURIComponent(g.action)}`}
                   className="flex items-baseline justify-between gap-3 py-1.5 text-[15px] hover:text-accent"
                 >
                   <span className="min-w-0">{g.label}</span>

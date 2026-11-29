@@ -56,7 +56,7 @@ async def test_unknown_command_asks_back(owner_client: httpx.AsyncClient) -> Non
 async def test_ai_cost(owner_client: httpx.AsyncClient) -> None:
     body = await say(owner_client, "tháng này AI tốn bao nhiêu tiền")
     assert body["status"] == "done" and body["intent"] == "control.ai_cost"
-    assert "AI đã dùng" in body["message"] and body["href"] == "/desk/tu-chu/chi-phi-ai"
+    assert "AI đã dùng" in body["message"] and body["href"] == "/desk/tro-giup-ai/chi-phi"
 
 
 async def test_orders_summary_scopes(db, owner_client: httpx.AsyncClient) -> None:

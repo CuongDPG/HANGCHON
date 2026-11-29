@@ -48,14 +48,14 @@ export function SupplierScreen({ id }: { id: string }) {
   if (isPending)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader loading backHref="/desk/nguon-cung?tab=ncc" />
+        <PageHeader loading backHref="/desk/nhap-hang?tab=ncc" />
         <SkeletonList rows={3} />
       </div>
     );
   if (error)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title="Không mở được" backHref="/desk/nguon-cung?tab=ncc" />
+        <PageHeader title="Không mở được" backHref="/desk/nhap-hang?tab=ncc" />
         <EmptyState tone="error" title="Chưa tải được" description={error.message} />
       </div>
     );
@@ -74,7 +74,7 @@ function SupplierDetail({ s }: { s: Supplier }) {
       <PageHeader
         title={s.name}
         eyebrow={`${SUPPLIER_KIND_LABELS[s.kind]}${s.country ? ` · ${s.country}` : ""}`}
-        backHref="/desk/nguon-cung?tab=ncc"
+        backHref="/desk/nhap-hang?tab=ncc"
         actions={<IconButton label="Sửa hồ sơ" size="sm" icon={<PenLine />} onClick={() => setEditing(true)} />}
       />
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -114,7 +114,7 @@ function SupplierDetail({ s }: { s: Supplier }) {
               <ul className="flex flex-col gap-2">
                 {pos.data.items.map((po) => (
                   <li key={po.id}>
-                    <Link href={`/desk/nguon-cung/don/${po.id}`} className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface p-3 hover:border-ink-3">
+                    <Link href={`/desk/nhap-hang/don/${po.id}`} className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface p-3 hover:border-ink-3">
                       <span className="min-w-0 truncate text-[14px]">
                         {po.code} · {po.candidate_title ?? po.lines[0]?.description}
                       </span>

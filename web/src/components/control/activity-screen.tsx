@@ -21,7 +21,7 @@ import {
 import { isOwner, useSession } from "@/lib/api/auth";
 import { moduleLabel, useActivity, useAudit, useAutonomy, useUndo, type Activity, type AuditEntry } from "@/lib/api/control";
 import { formatDate, formatWeekday } from "@/lib/format";
-import { AI_LOG_SECTIONS } from "@/lib/desk-sections";
+import { AI_SECTIONS } from "@/lib/desk-sections";
 import { useUrlParam } from "@/lib/use-url-param";
 import { Rationale } from "./preview-view";
 
@@ -46,7 +46,7 @@ export function ActivityScreen() {
   const { user } = useSession();
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={AI_LOG_SECTIONS} active={tab} />
+      <PageHeader sections={AI_SECTIONS} active={tab} />
       {tab === "ai" ? (
         <AILog />
       ) : isOwner(user) ? (

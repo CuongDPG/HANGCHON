@@ -193,7 +193,7 @@ export function PageContentEditor({ productId }: { productId: string }) {
           <p className="flex items-start gap-1.5 rounded-md bg-review-wash px-3 py-2 text-[14px]">
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-review" aria-hidden />
             <span>
-              Chưa đăng được: món chưa có giá bán (giá chị duyệt ở Nguồn cung sẽ tự điền).{" "}
+              Chưa đăng được: món chưa có giá bán (giá chị duyệt ở Nhập hàng sẽ tự điền).{" "}
               <Link href={`/desk/san-pham/${p.id}`} className="font-semibold text-accent">
                 Đặt giá ở Sản phẩm →
               </Link>

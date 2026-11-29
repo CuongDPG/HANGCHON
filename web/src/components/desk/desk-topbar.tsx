@@ -1,45 +1,34 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, LogOut, Palette, Settings } from "lucide-react";
+import { LogOut, MoreHorizontal, Palette, Settings } from "lucide-react";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Brand } from "@/components/layout/brand";
 import { CountPill, Menu, MENU_ITEM, MenuLink } from "@/components/ui/menu";
 import { useLogout, type SessionUser } from "@/lib/api/auth";
-import { api, type Paginated } from "@/lib/api/client";
-import { controlKeys, type ApprovalItem } from "@/lib/api/control";
+import { usePendingCount } from "@/lib/api/control";
 import { cn } from "@/lib/cn";
 import { DESK_NAV, DESK_PUBLIC_ROUTES, type DeskNavItem } from "@/lib/desk-nav";
 
 /**
- * Hàng menu trên cùng của bàn làm việc (máy tính, ≥ md). Điện thoại dùng thanh tab dưới + «Thêm» (desk-shell).
- * Logo bên trái; mục chính + «Thêm» + ảnh đại diện là MỘT cụm canh phải.
- * Các khu hiện thẳng trên hàng: TOP_KEYS (theo thứ tự trong desk-nav). Mọi khu khác desk-nav khai báo → menu «Thêm»,
- * trừ Cài đặt: Cài đặt chỉ nằm ở menu tài khoản (ảnh đại diện) cùng tên/email, Bộ giao diện, Đăng xuất.
- * Sáng/tối đổi ở Cài đặt → Tài khoản → Giao diện (hoặc Bộ giao diện), không có nút riêng trên hàng.
- * Hàng hẹp không đủ chỗ thì các mục cuối tự dồn vào «Thêm» (đo bề rộng thật, không xuống dòng, không cuộn ngang).
+ * Hàng menu trên cùng của bàn làm việc (máy tính, ≥ md). Điện thoại dùng thanh dưới + trang «Tiện ích» (desk-shell).
+ * Logo bên trái; mọi khu của desk-nav (theo thứ tự công việc) + ảnh đại diện là MỘT cụm canh phải.
+ * Hàng hẹp không đủ chỗ thì các mục cuối tự dồn vào menu «⋯» (đo bề rộng thật, không xuống dòng, không cuộn ngang).
+ * Menu tài khoản (ảnh đại diện): tên/email, Cài đặt, Bộ giao diện, Đăng xuất. Sáng/tối đổi ở Cài đặt → Tài khoản.
  */
-const TOP_KEYS = ["today", "sourcing", "selection", "products", "content", "customers", "orders", "approvals"];
-const ACCOUNT_KEYS = ["settings"];
-const TOP_NAV = DESK_NAV.filter((i) => TOP_KEYS.includes(i.key));
-const MORE_NAV = DESK_NAV.filter((i) => !TOP_KEYS.includes(i.key) && !ACCOUNT_KEYS.includes(i.key));
+const TOP_NAV = DESK_NAV;
+const PENDING_KEY = "reminders"; // số việc chờ duyệt hiện cạnh «Nhắc việc»
 
 /** Lề ngang của hàng menu = lề của nội dung (MAIN_CLASS) để logo thẳng mép nội dung. */
 export const DESK_FRAME = "w-full md:px-6"; // bàn làm việc ưu tiên máy tính: phủ hết bề ngang màn hình
 
-const ITEM = "relative flex h-header shrink-0 items-center gap-1.5 px-3 text-[15px] whitespace-nowrap transition-colors";
-const ACTIVE_MARK = "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-accent";
+const ITEM = "relative flex h-header shrink-0 items-center gap-1.5 px-2.5 text-[14.5px] whitespace-nowrap transition-colors";
+const ACTIVE_MARK = "after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:bg-accent";
 
 export function DeskTopBar({ activeKey, user, ready }: { activeKey?: string; user?: SessionUser | null; ready: boolean }) {
-  const pending = useQuery({
-    queryKey: controlKeys.approvals({ status: ["pending"], size: 1 }),
-    queryFn: () => api.get<Paginated<ApprovalItem>>("/api/desk/control/approvals", { query: { status: ["pending"], size: 1 } }),
-    enabled: ready,
-    meta: { silentError: true },
-  }).data?.total;
+  const pending = usePendingCount(ready);
 
-  // số mục chính hiện thẳng; còn lại dồn vào «Thêm». Máy chủ dựng đủ cả (khung cắt phần thừa tới khi đo xong).
+  // số mục hiện thẳng; còn lại dồn vào «⋯». Máy chủ dựng đủ cả (khung cắt phần thừa tới khi đo xong).
   const [fit, setFit] = useState(TOP_NAV.length);
   const navRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -49,7 +38,9 @@ export function DeskTopBar({ activeKey, user, ready }: { activeKey?: string; use
     if (!nav || !measure) return;
     const calc = () => {
       const widths = Array.from(measure.children, (c) => c.getBoundingClientRect().width);
-      const more = widths.pop() ?? 0; // phần tử cuối = nút «Thêm»
+      const more = widths.pop() ?? 0; // phần tử cuối = nút «⋯»
+      const total = widths.reduce((a, w) => a + w, 0);
+      if (total <= nav.clientWidth) return setFit(widths.length); // đủ chỗ: không cần «⋯»
       let used = more;
       let n = 0;
       for (const w of widths) {
@@ -68,9 +59,8 @@ export function DeskTopBar({ activeKey, user, ready }: { activeKey?: string; use
 
   const shown = TOP_NAV.slice(0, fit);
   const overflow = TOP_NAV.slice(fit);
-  const moreItems = [...overflow, ...MORE_NAV];
-  const moreActive = moreItems.some((i) => i.key === activeKey);
-  const pendingInMore = !!pending && overflow.some((i) => i.key === "approvals");
+  const moreActive = overflow.some((i) => i.key === activeKey);
+  const pendingInMore = !!pending && overflow.some((i) => i.key === PENDING_KEY);
 
   return (
     <header className="sticky top-0 z-20 hidden border-b border-line bg-paper/92 backdrop-blur-md md:block">
@@ -81,48 +71,42 @@ export function DeskTopBar({ activeKey, user, ready }: { activeKey?: string; use
         <nav aria-label="Điều hướng" className="relative ml-4 flex min-w-0 flex-1 items-center">
           <div ref={navRef} className="flex min-w-0 flex-1 items-center justify-end overflow-hidden">
             {shown.map((item) => (
-              <TopLink key={item.key} item={item} active={item.key === activeKey} count={item.key === "approvals" ? pending : undefined} />
+              <TopLink key={item.key} item={item} active={item.key === activeKey} count={item.key === PENDING_KEY ? pending : undefined} />
             ))}
-            <Menu
-              label={pendingInMore ? `Thêm, ${pending} việc chờ duyệt` : "Thêm"}
-              trigger={(open) => (
-                <span className={cn(ITEM, moreActive ? cn("font-semibold text-ink", ACTIVE_MARK) : "text-ink-2 hover:text-ink", open && "text-ink")}>
-                  Thêm
-                  {pendingInMore ? <CountPill count={pending!} /> : null}
-                  <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
-                </span>
-              )}
-            >
-              {moreItems.map((item, i) => (
-                <MenuLink
-                  key={item.key}
-                  href={item.href}
-                  active={item.key === activeKey}
-                  icon={<item.icon />}
-                  separator={i === overflow.length && overflow.length > 0}
-                  count={item.key === "approvals" ? pending : undefined}
-                >
-                  {item.label}
-                </MenuLink>
-              ))}
-            </Menu>
+            {overflow.length ? (
+              <Menu
+                label={pendingInMore ? `Tiện ích khác, ${pending} việc chờ duyệt` : "Tiện ích khác"}
+                align="end"
+                trigger={(open) => (
+                  <span className={cn(ITEM, moreActive ? cn("font-semibold text-ink", ACTIVE_MARK) : "text-ink-2 hover:text-ink", open && "text-ink")}>
+                    <MoreHorizontal className="size-5" aria-hidden />
+                    {pendingInMore ? <CountPill count={pending!} /> : null}
+                  </span>
+                )}
+              >
+                {overflow.map((item) => (
+                  <MenuLink key={item.key} href={item.href} active={item.key === activeKey} icon={<item.icon />} count={item.key === PENDING_KEY ? pending : undefined}>
+                    {item.label}
+                  </MenuLink>
+                ))}
+              </Menu>
+            ) : null}
           </div>
-          {/* hàng đo bề rộng (ẩn): cùng kiểu chữ với mục thật, kèm nút «Thêm» ở cuối */}
+          {/* hàng đo bề rộng (ẩn): cùng kiểu chữ với mục thật, kèm nút «⋯» ở cuối */}
           <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex h-0 overflow-hidden">
             {TOP_NAV.map((item) => (
               <span key={item.key} className={cn(ITEM, "font-semibold")}>
                 {item.label}
-                {item.key === "approvals" && pending ? <CountPill count={pending} /> : null}
+                {item.key === PENDING_KEY && pending ? <CountPill count={pending} /> : null}
               </span>
             ))}
             <span className={cn(ITEM, "font-semibold")}>
-              Thêm
+              <MoreHorizontal className="size-5" />
               {pending ? <CountPill count={pending} /> : null}
-              <ChevronDown className="size-4" />
             </span>
           </div>
         </nav>
-        <AccountMenu user={user} active={!!activeKey && ACCOUNT_KEYS.includes(activeKey)} />
+        <AccountMenu user={user} />
       </div>
     </header>
   );
@@ -141,7 +125,7 @@ function TopLink({ item, active, count }: { item: DeskNavItem; active: boolean; 
   );
 }
 
-function AccountMenu({ user, active }: { user?: SessionUser | null; active: boolean }) {
+function AccountMenu({ user }: { user?: SessionUser | null }) {
   const logout = useLogout();
   return (
     <Menu
@@ -151,7 +135,7 @@ function AccountMenu({ user, active }: { user?: SessionUser | null; active: bool
         <span
           className={cn(
             "ml-1 grid size-9 place-items-center rounded-full bg-accent-wash text-[13px] font-bold text-accent",
-            (active || open) && "ring-2 ring-accent ring-offset-2 ring-offset-paper",
+            open && "ring-2 ring-accent ring-offset-2 ring-offset-paper",
           )}
         >
           {initial(user?.name)}
@@ -162,7 +146,7 @@ function AccountMenu({ user, active }: { user?: SessionUser | null; active: bool
         <p className="truncate text-sm font-semibold">{user?.name ?? "—"}</p>
         <p className="truncate text-[12px] text-ink-2">{user?.email}</p>
       </div>
-      <MenuLink href="/desk/cai-dat" icon={<Settings />} active={active}>
+      <MenuLink href="/desk/cai-dat" icon={<Settings />}>
         Cài đặt
       </MenuLink>
       <MenuLink href={DESK_PUBLIC_ROUTES.kit} icon={<Palette />}>

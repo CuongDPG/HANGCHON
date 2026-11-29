@@ -7,14 +7,14 @@ import type { CostView, MarketView } from "@/lib/api/assessment";
 import { platformLabel } from "@/lib/api/sourcing";
 import { formatVndCompact } from "@/lib/format";
 
-/** Giá vốn về tay (cost_sheets của Nguồn cung nếu có, không thì ước tính sơ bộ) + giá ở Việt Nam (b5). */
+/** Giá vốn về tay (cost_sheets của Nhập hàng nếu có, không thì ước tính sơ bộ) + giá ở Việt Nam (b5). */
 export function CostCard({ cost, market }: { cost: CostView | null; market: MarketView | null }) {
   const [showListings, setShowListings] = useState(false);
   return (
     <Card className="flex flex-col gap-3">
       <CardHeader
         title={cost ? <>Giá vốn về tay · <Money value={cost.landed_cost_vnd} /></> : "Giá vốn về tay"}
-        aside={cost?.source === "estimate" ? <Badge tone="warning">Ước tính sơ bộ</Badge> : cost ? <Badge tone="success">Theo Nguồn cung</Badge> : null}
+        aside={cost?.source === "estimate" ? <Badge tone="warning">Ước tính sơ bộ</Badge> : cost ? <Badge tone="success">Theo Nhập hàng</Badge> : null}
       />
       {cost ? (
         <>

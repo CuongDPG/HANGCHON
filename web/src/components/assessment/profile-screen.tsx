@@ -101,7 +101,7 @@ export function ProfileScreen({ id }: { id: string }) {
           <>
             {a && !assessing ? <IconButton label="Thẩm định lại" size="sm" icon={<RotateCw />} onClick={start} disabled={run.isPending} /> : null}
             <DeskMoreMenu
-              items={relatedItems([{ href: `/desk/ban-chon/${c.id}`, label: "Trên bàn chọn" }, { href: `/desk/nguon-cung/gia-von/${c.id}`, label: "Giá vốn" }])}
+              items={relatedItems([{ href: `/desk/ban-chon/${c.id}`, label: "Trên bàn chọn" }, { href: `/desk/nhap-hang/gia-von/${c.id}`, label: "Giá vốn" }])}
             />
           </>
         }

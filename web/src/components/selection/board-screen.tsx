@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Settings2, Sparkles, ListChecks, Stamp } from "lucide-react";
+import { Mic, Stamp } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type DragEvent } from "react";
 import {
@@ -8,7 +8,6 @@ import {
   Card,
   EmptyState,
   InlineSelect,
-  Input,
   PageHeader,
   Sheet,
   SkeletonList,
@@ -16,16 +15,14 @@ import {
   notifyInfo,
   notifySuccess,
 } from "@/components/ui";
-import { DeskMoreMenu } from "@/components/desk/desk-more-menu";
 import { cn } from "@/lib/cn";
+import { SELECTION_SETTINGS } from "@/lib/desk-sections";
 import {
   STAGES,
   STAGE_LABELS,
   useBoard,
   useMoveStage,
   useRejectionStats,
-  useSelectionSettings,
-  useUpdateSelectionSettings,
   type BoardCard,
   type Decision,
   type Stage,
@@ -68,7 +65,6 @@ export function BoardScreen() {
   const [rejecting, setRejecting] = useState<BoardCard | null>(null);
   const [selectedDecision, setSelectedDecision] = useState<Decision | null>(null);
   const [quickNote, setQuickNote] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<{ stage: Stage; index: number } | null>(null);
   const [shown, setShown] = useState<Partial<Record<Stage, number>>>({});
@@ -177,6 +173,7 @@ export function BoardScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Bàn chọn"
+        settings={SELECTION_SETTINGS}
         actions={
           <>
             {data ? (
@@ -185,13 +182,6 @@ export function BoardScreen() {
               </Button>
             ) : null}
             <InlineSelect appearance="inline" aria-label="Xếp thẻ trong cột" value={sort} onChange={setSort} options={BOARD_SORT_OPTIONS} />
-            <DeskMoreMenu
-              items={[
-                { href: "/desk/ban-chon/nguyen-tac", label: "Nguyên tắc chọn hàng", icon: <ListChecks aria-hidden /> },
-                { href: "/desk/ban-chon/gu", label: "Gu của chị", icon: <Sparkles aria-hidden /> },
-                { label: "Cài đặt bàn chọn", icon: <Settings2 aria-hidden />, onSelect: () => setSettingsOpen(true) },
-              ]}
-            />
           </>
         }
       />
@@ -296,7 +286,6 @@ export function BoardScreen() {
           </div>
         ) : null}
       </Sheet>
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }
@@ -367,40 +356,5 @@ function RejectionSummary({ compact = false }: { compact?: boolean }) {
         ))}
       </ul>
     </Card>
-  );
-}
-
-function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const settings = useSelectionSettings();
-  const save = useUpdateSelectionSettings();
-  return (
-    <Sheet open={open} onClose={onClose} title="Cài đặt bàn chọn">
-      {open && settings.data ? (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const v = Number(new FormData(e.currentTarget).get("trial_days"));
-            await save.mutateAsync({ trial_days: v });
-            notifySuccess("Đã lưu số ngày thử");
-            onClose();
-          }}
-        >
-          <Input
-            name="trial_days"
-            type="number"
-            min={1}
-            max={90}
-            label="Số ngày thử mỗi món"
-            hint="Thanh tiến độ «ngày thử thứ n/14» trên thẻ."
-            defaultValue={settings.data.trial_days}
-            trailing="ngày"
-          />
-          <Button type="submit" loading={save.isPending} className="self-end">
-            Lưu
-          </Button>
-        </form>
-      ) : null}
-    </Sheet>
   );
 }

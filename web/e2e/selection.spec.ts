@@ -86,14 +86,14 @@ test("loại một món phải ghi lý do", async ({ page }, info) => {
   }
 });
 
-test("kanban 5 cột trên máy tính, nguồn cung mở được", async ({ page }, info) => {
+test("kanban 5 cột trên máy tính, nhập hàng mở được", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Kanban chỉ có trên máy tính");
   test.skip(!(await login(page.request)), "API chưa chạy hoặc chưa có dữ liệu mẫu");
   await page.goto("/desk/ban-chon");
   for (const col of ["Ứng viên", "Mua mẫu", "Đang thử", "Đã chọn", "Đã loại"]) {
     await expect(page.getByRole("region", { name: col })).toBeVisible();
   }
-  await page.goto("/desk/nguon-cung?tab=ncc");
+  await page.goto("/desk/nhap-hang?tab=ncc");
   await expect(page.getByRole("heading", { level: 1, name: "Nhà cung cấp" })).toBeVisible();
   await expect(page.getByText("Xưởng inox Phật Sơn (ví dụ)")).toBeVisible();
 });

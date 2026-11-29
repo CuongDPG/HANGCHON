@@ -303,6 +303,17 @@ export function useApprovals(query: ApprovalQuery = {}) {
   });
 }
 
+/** Số việc đang chờ chị duyệt (menu trên, tab «Chờ duyệt» của Nhắc việc). */
+export function usePendingCount(enabled = true) {
+  const query = { status: ["pending"] as ApprovalStatus[], size: 1 };
+  return useQuery({
+    queryKey: controlKeys.approvals(query),
+    queryFn: () => api.get<Paginated<ApprovalItem>>(`${BASE}/approvals`, { query }),
+    enabled,
+    meta: { silentError: true },
+  }).data?.total;
+}
+
 export function useApproval(id: string | null) {
   return useQuery({
     queryKey: controlKeys.approval(id ?? ""),
@@ -724,7 +735,7 @@ export const MODULE_LABELS: Record<string, string> = {
   sourcing: "Săn hàng",
   assessment: "Thẩm định",
   selection: "Bàn chọn",
-  supply: "Nguồn cung",
+  supply: "Nhập hàng",
   catalog: "Sản phẩm",
   orders: "Đơn hàng",
   assistant: "Trợ lý web",

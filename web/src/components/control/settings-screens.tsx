@@ -37,6 +37,8 @@ import type { ThemePreference } from "@/lib/theme";
 import { useThemePreference } from "@/lib/use-theme";
 import { useMutation } from "@tanstack/react-query";
 import { ORDER_SETTINGS_AREA, type SettingsArea } from "@/lib/desk-sections";
+import { UtilitiesList } from "@/components/desk/utilities-list";
+import { MAX_NAV_PINS } from "@/lib/desk-nav";
 import { SettingsHeader } from "./settings-nav";
 
 /* ---------- khung chung ---------- */
@@ -335,6 +337,11 @@ export function AccountScreen() {
         </Button>
       </form>
       <ThemeSection />
+      <section className="flex flex-col gap-3" aria-label="Tiện ích hay dùng">
+        <SectionLabel>Tiện ích hay dùng</SectionLabel>
+        <p className="-mt-1 text-[13px] text-ink-2">Ghim tối đa {MAX_NAV_PINS} mục lên thanh dưới trên điện thoại.</p>
+        <UtilitiesList />
+      </section>
     </div>
   );
 }

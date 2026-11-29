@@ -82,7 +82,10 @@ export function ApprovalsScreen() {
   `e2e/desk-layout.spec.ts` canh chiều cao 44px và việc nội dung không nhảy giữa các mục tầng 1.
 - Trang gốc bọc nội dung trong `<div className="flex flex-col gap-4">` (desk luôn `gap-4`); khung đã lo lề và khoảng chừa cho thanh điều hướng.
 - Website cho khách: thiết kế ở **390px trước**, rồi nới bằng `md:` (768px). Bàn làm việc: **máy tính trước** (1280/1440/1920, 1024 vẫn phải dùng được); điện thoại chỉ giữ thanh tab dưới như hiện có.
-  `md:` cũng là mốc điều hướng chuyển từ thanh dưới sang hàng menu trên (`DeskTopBar`: logo trái; mục chính + «Thêm» + ảnh đại diện là một cụm canh phải, lấy từ `desk-nav.ts`, mục không đủ chỗ tự dồn vào «Thêm»; Cài đặt chỉ ở menu ảnh đại diện; sáng/tối chọn ở *Cài đặt → Tài khoản*).
+  `md:` cũng là mốc điều hướng chuyển từ thanh dưới sang hàng menu trên (`DeskTopBar`: logo trái; **mọi khu** của `desk-nav.ts` theo thứ tự công việc + ảnh đại diện là một cụm canh phải; 1280px đủ cả 11 khu, hẹp hơn thì các mục cuối tự dồn vào menu «⋯»; menu ảnh đại diện: Cài đặt, Bộ giao diện, Đăng xuất; sáng/tối chọn ở *Cài đặt → Tài khoản*).
+- **Điện thoại: thanh dưới = 4 tiện ích ghim + ô «Tiện ích»** (kiểu PWA PMAI). «Tiện ích» mở `/desk/tien-ich`: mọi khu (icon, tên, mũi tên), ngôi sao ghim/bỏ ghim tối đa 4 (`MAX_NAV_PINS`), Cài đặt ở nhóm «Quản trị» cuối, cuối trang là tài khoản + Đăng xuất.
+  Ghim lưu ở máy chủ **theo từng người** (`GET/PATCH /api/desk/auth/me/nav-pins`, dòng `app_settings` khoá `nav_pins.<user_id>`); chưa ghim bao giờ → mặc định Nhắc việc · Săn hàng · Bàn chọn · Nội dung (`DEFAULT_NAV_PINS`).
+  Cùng danh sách (`UtilitiesList`) có ở *Cài đặt → Tài khoản → Tiện ích hay dùng*. Đang ở khu chưa ghim thì ô «Tiện ích» sáng. Thanh dưới luôn đủ chỗ cho 5 ô, không cuộn.
 - Chỉ dùng token màu (mục 4). Bảng màu mặc định của Tailwind đã tắt: `bg-red-500` sẽ không có tác dụng.
 - Không dùng `alert/confirm/prompt` và không dùng `<select>` thuần: dùng `useConfirm()`, `notifySuccess/notifyError`, `InlineSelect`.
 - Tiền luôn qua `<Money>`/`formatVnd` (số nguyên VND). Ngày giờ qua `<DateTime>`/`format*` (giờ Việt Nam).
@@ -204,7 +207,7 @@ Tiện ích (`src/lib`): `format.ts` (`formatVnd`, `formatVndCompact`, `formatNu
 `formatDateTime`, `formatWeekday`, `formatRelative`), `text.ts` (`normalizeVi`, `matchesVi`, `slugifyVi`), `cn.ts` (ghép className, lớp sau thắng).
 
 Khung: `components/layout/brand.tsx` (`Brand`, `BrandMark`), `components/store/*` (đầu trang, thanh dưới, chân trang, `StorePlaceholder`),
-`components/desk/*` (`DeskShell`, `DeskTopBar`, `MoreSheet`, `CommandProvider`, `DeskMoreMenu` + `relatedItems()`, `DeskPageFallback`), menu thả xuống dùng chung `components/ui/menu.tsx`.
+`components/desk/*` (`DeskShell`, `DeskTopBar`, `UtilitiesList` + `UtilitiesScreen` (trang Tiện ích), `CommandProvider`, `DeskMoreMenu` + `relatedItems()`, `DeskPageFallback`), menu thả xuống dùng chung `components/ui/menu.tsx`.
 Thanh thao tác dính đáy trên desk (`sticky bottom-[calc(var(--spacing-tabbar)+env(safe-area-inset-bottom,0px)+8px)] md:bottom-4`) đặt `<AiActionButton />`
 (nút «Nói với AI» chỉ icon) ở đầu thanh; khi nút đó hiện, nút nổi tự ẩn. Thanh trong `Sheet` thì không đặt.
 Desk: `src/lib/desk-sections.ts` (mục tầng 1 từng khu), `src/lib/use-url-param.ts` (`useUrlParam`).
@@ -234,24 +237,22 @@ Phiên khách («Của tôi»): `useCustomerMe()` / `useMyOrders()` trong `lib/a
 
 ### Bàn làm việc — `src/app/desk/`
 
-Nguồn duy nhất: `src/lib/desk-nav.ts` (`DESK_PRIMARY_NAV`, `DESK_MORE_NAV`, `findDeskNav`).
+Nguồn duy nhất: `src/lib/desk-nav.ts` (`DESK_NAV` theo thứ tự công việc, `pinnedNav`, `DEFAULT_NAV_PINS`, `findDeskNav`; `also` = tiền tố khác cùng khu).
 
 | Route | Khu | Chức năng |
 |---|---|---|
-| `/desk` | Hôm nay | i1 |
+| `/desk` | **Nhắc việc** (trang vào): tầng 1 `REMINDER_SECTIONS` — «Hôm nay» (`/desk`) · «Chờ duyệt» (`/desk/duyet`, kèm số việc đang chờ) | i1, i2 |
 | `/desk/san-hang` | Săn hàng (+ hồ sơ thẩm định) | a1–a7, b1–b7 |
-| `/desk/ban-chon` | Bàn chọn; `/desk/ban-chon/[id]`: món đã chọn có «Hồ sơ chọn» (dải số sàng lọc, món đã loại — chỉ ở desk) + nút «Làm nội dung các kênh»; món đã loại có lý do loại + link món đã chọn cùng đề | c1–c6, e2 |
+| `/desk/ban-chon` | Bàn chọn; `/desk/ban-chon/[id]`: món đã chọn có «Hồ sơ chọn» (dải số sàng lọc, món đã loại — chỉ ở desk) + nút «Làm nội dung các kênh»; món đã loại có lý do loại + link món đã chọn cùng đề; bánh răng «Cài đặt» → *Bàn chọn → Cài đặt* (`SELECTION_SETTINGS_AREA`): `/desk/ban-chon/nguyen-tac` «Nguyên tắc» · `/desk/ban-chon/gu` «Gu của chị» · `/desk/ban-chon/cai-dat` «Bàn chọn» (số ngày thử) | c1–c6, e2 |
+| `/desk/nhap-hang` | **Nhập hàng** (trước là «Nguồn cung»): Nhà cung cấp · Giá vốn · Đơn đặt · Hàng về · Chứng từ (`?tab=`), trang con `ncc/[id]`, `gia-von/[id]`, `don/[id]`, `lo/[id]`, `cai-dat` (tham số giá vốn). `/desk/nguon-cung*` chuyển hẳn về đây (giữ query) | d1–d7 |
 | `/desk/san-pham` | Sản phẩm (mục chính, sau Bàn chọn): mỗi dòng hiện hai chiều — hồ sơ chọn (chọn n/m mẫu, ngày, thử bao lâu) và đường bán (nội dung x/6 → kênh đang bán → đơn). `/desk/san-pham/[id]` có ba tab qua `?tab=`: `chon` «Hồ sơ chọn» (mặc định; hồ sơ so sánh + dấu vết từng bước, chỉ đọc, link về trang từng bước), `ban` «Hồ sơ bán» (nội dung → lên kênh → khách hàng, số kênh mock ghi «giả lập»), `gia` «Giá và cách bán» (giá, cách bán, nhóm hàng, xuất xứ, thương hiệu/GTIN/khối lượng/nguồn cấp). Component: `product-screen.tsx`, `selection-trail.tsx`, `sales-dossier.tsx`, `product-editor.tsx` (`CommerceForm`), `stop-selling.tsx` (nút «Ngừng bán» / «Mở bán lại» ở đầu trang và tab Website của xưởng); phần chung hai trình sửa: `editor-parts.tsx`. `/san-pham/[slug]/ho-so-chon` cũ chuyển hẳn về trang sản phẩm qua `next.config.ts` | e1–e3, e6, e8–e10, g8 |
 | `/desk/noi-dung` | Nội dung. «Xưởng» là bảng theo dõi theo món (`GET /api/desk/content/board`): mỗi sản phẩm đang bán/đang chuẩn bị (và đợt) một dòng, dải trạng thái Website · Facebook · Instagram · Threads · TikTok · Zalo (`board-parts.tsx`), số liệu bài đã đăng; tab tầng 2 theo bước (`?tab=` todo · review · scheduled · published), chip kênh `?kenh=`. «Lịch đăng» mở đầu bằng dải «Hôm nay». Hồ sơ nội dung `/desk/noi-dung/san-pham/[id]` (đầu mỗi tab kênh: dòng theo dõi tạo → duyệt → hẹn → đăng + số liệu bài): tab đầu «Website» sửa lời trang, ảnh, thông số, hỏi đáp, AI viết lại, đăng lên website (`components/catalog/desk/page-content-editor.tsx`), rồi tab từng mạng xã hội; `?kenh=` (vd. `facebook`, `website`) mở thẳng tab kênh đó | e1, e6, f1–f8 |
+| `/desk/don-hang` | Đơn hàng | g1–g9 |
 | `/desk/khach` | Khách, hộp thư | h1–h8 |
-| `/desk/don-hang` | Đơn hàng *(Thêm)* | g1–g9 |
-| `/desk/nguon-cung` | Nguồn cung *(Thêm)* | d1–d7 |
-| `/desk/duyet` | Chờ duyệt *(Thêm)* | i2 |
-| `/desk/tu-chu` | Mức tự chủ *(Thêm)* | i3, k2 |
-| `/desk/nhat-ky-ai` | Nhật ký AI *(Thêm)* | i4, k3 |
-| `/desk/bao-cao` | Báo cáo *(Thêm)* | i5, f7 |
-| `/desk/so-sach` | Sổ sách *(Thêm)* | k1, k5 |
-| `/desk/cai-dat` | Cài đặt *(menu tài khoản)* — chuyển tới tab đầu; tab tầng 2 theo URL (`SettingsHeader`): `cua-hang` · `tich-hop` · `ai` · `nguoi-phu-giup` · `tai-khoan` (gồm chọn sáng/tối) · `sao-luu`. Chỉ giữ phần chung cả hệ thống; cấu hình riêng của khu nằm sau bánh răng của khu (`SettingsHeader area`, `*_SETTINGS_AREA` trong `desk-sections.ts`): *Săn hàng → Cài đặt* = `/desk/san-hang/khung-cham` · `/desk/san-hang/nguon-hang`; *Nội dung → Cài đặt* = `/desk/noi-dung/giong` · `/desk/noi-dung/kenh-ban` («Kênh bán»: thẻ Website — câu giới thiệu, người chọn — rồi tài khoản từng mạng xã hội và sàn Shopee/TikTok Shop, gồm khoá webhook hộp thư; f4, h1, g9); *Đơn hàng → Cài đặt* = `/desk/don-hang/mau-tin` · `/desk/don-hang/nhan-tien` (tài khoản nhận chuyển khoản) · `/desk/don-hang/phi-giao` (phí giao mặc định) · `/desk/don-hang/nguong-ton` (ngưỡng báo sắp hết chung). Bánh răng «Kênh nhắn» của Khách và link ở Đơn hàng → Sàn mở thẳng thẻ kênh (`channelSettingsHref` → `/desk/noi-dung/kenh-ban#kenh-<kênh>`). `cua-hang` chỉ còn tên cửa hàng. Link cũ chuyển qua `next.config.ts`: `/desk/cai-dat/nguon-hang`, `/desk/cai-dat/mang-xa-hoi`, `/desk/noi-dung/mang-xa-hoi` → `kenh-ban`, `/desk/don-hang/van-hanh?tab=mau-tin` → `mau-tin` | k4, f4, h1, g2, g5, g8, g9 |
+| `/desk/so-sach` | **Sổ sách**: Thu chi · Chi phí · Hoá đơn (`?tab=`) · Báo cáo (`/desk/so-sach/bao-cao`, báo cáo tuần; `/desk/bao-cao` chuyển về đây) | k1, k5, i5, f7 |
+| `/desk/tro-giup-ai` | **Trợ giúp AI** (phần AI chung cả hệ thống, `AI_SECTIONS`): Mức tự chủ (`/desk/tro-giup-ai`) · Chi phí AI (`/chi-phi`, nơi duy nhất đặt trần tháng) · AI đã làm (`/nhat-ky`) · Lưu vết duyệt (`/nhat-ky?tab=luu-vet`) · Nhà cung cấp (`/nha-cung-cap`: nhà cung cấp AI, khoá API, model). Link cũ `/desk/tu-chu`, `/desk/tu-chu/chi-phi-ai`, `/desk/nhat-ky-ai`, `/desk/cai-dat/ai` chuyển về đây | i3, i4, k2, k3 |
+| `/desk/tien-ich` | Tiện ích (điện thoại: ô cuối thanh dưới): mọi khu + ghim tối đa 4 | — |
+| `/desk/cai-dat` | Cài đặt *(khu cuối, nhóm «Quản trị»; cũng ở menu tài khoản)* — chuyển tới tab đầu; tab tầng 2 theo URL (`SettingsHeader`): `cua-hang` · `tich-hop` · `nguoi-phu-giup` · `tai-khoan` (gồm chọn sáng/tối, «Tiện ích hay dùng») · `sao-luu`. Chỉ giữ phần chung cả hệ thống; cấu hình riêng của khu nằm sau bánh răng của khu (`SettingsHeader area`, `*_SETTINGS_AREA` trong `desk-sections.ts`): *Săn hàng → Cài đặt* = `/desk/san-hang/khung-cham` · `/desk/san-hang/nguon-hang`; *Nội dung → Cài đặt* = `/desk/noi-dung/giong` · `/desk/noi-dung/kenh-ban` («Kênh bán»: thẻ Website — câu giới thiệu, người chọn — rồi tài khoản từng mạng xã hội và sàn Shopee/TikTok Shop, gồm khoá webhook hộp thư; f4, h1, g9); *Đơn hàng → Cài đặt* = `/desk/don-hang/mau-tin` · `/desk/don-hang/nhan-tien` (tài khoản nhận chuyển khoản) · `/desk/don-hang/phi-giao` (phí giao mặc định) · `/desk/don-hang/nguong-ton` (ngưỡng báo sắp hết chung). Bánh răng «Kênh nhắn» của Khách và link ở Đơn hàng → Sàn mở thẳng thẻ kênh (`channelSettingsHref` → `/desk/noi-dung/kenh-ban#kenh-<kênh>`). `cua-hang` chỉ còn tên cửa hàng. Link cũ chuyển qua `next.config.ts`: `/desk/cai-dat/nguon-hang`, `/desk/cai-dat/mang-xa-hoi`, `/desk/noi-dung/mang-xa-hoi` → `kenh-ban`, `/desk/don-hang/van-hanh?tab=mau-tin` → `mau-tin` | k4, f4, h1, g2, g5, g8, g9 |
 | `/desk/dang-nhap` | Đăng nhập (ngoài khung, không cần đăng nhập) | — |
 | `/desk/kit` | Trưng bày hệ thiết kế (ngoài khung, không cần đăng nhập) | — |
 | `/desk/kep` | Cửa sổ nhỏ của nút «Gửi sang Hàng Chọn» (ngoài khung, tự kiểm đăng nhập; `lib/clipper`) | a2 |

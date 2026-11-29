@@ -65,17 +65,17 @@ Sinh chuỗi ngẫu nhiên: `openssl rand -hex 32`. Không ghi giá trị thật
 | `POSTGRES_PASSWORD` | Mật khẩu Postgres. **Chỉ dùng chữ và số** (nó nằm trong `DATABASE_URL`, ký tự `@ : / ?` sẽ làm hỏng URL). `openssl rand -hex 24`. |
 | `JWT_SECRET` | Khoá ký phiên đăng nhập (đóng vai `SECRET_KEY`), ≥ 32 ký tự ngẫu nhiên. Đổi khoá = mọi phiên đang mở bị đăng xuất. |
 | `CUSTOMER_SESSION_SECRET` | (Tuỳ chọn) khoá ký phiên khách trên website («Của tôi», cookie `hc_customer`, `CUSTOMER_SESSION_DAYS` mặc định 90). Bỏ trống = suy ra từ `JWT_SECRET` (HMAC), vẫn khác khoá của bàn làm việc. Đổi khoá = mọi khách bị đăng xuất. |
-| `SECRETS_ENCRYPTION_KEY` | Khoá mã hoá (Fernet) cho bí mật lưu trong CSDL — khoá API chị nhập ở *Cài đặt → AI và khoá API*. **Riêng**, không dùng lại `JWT_SECRET`. Sinh: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` (hoặc `openssl rand -base64 32 \| tr '+/' '-_'`). Thiếu biến này (hay còn là khoá dev) thì API không khởi động. **Mất hoặc đổi khoá = khoá API đã lưu không giải mã được** (AI báo lỗi rõ, chị nhập lại khoá); muốn xoay khoá thì đặt `khoa_moi,khoa_cu`. Giữ một bản ở nơi an toàn ngoài máy chủ (bản sao lưu CSDL không có khoá này). |
+| `SECRETS_ENCRYPTION_KEY` | Khoá mã hoá (Fernet) cho bí mật lưu trong CSDL — khoá API chị nhập ở *Trợ giúp AI → Nhà cung cấp*. **Riêng**, không dùng lại `JWT_SECRET`. Sinh: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` (hoặc `openssl rand -base64 32 \| tr '+/' '-_'`). Thiếu biến này (hay còn là khoá dev) thì API không khởi động. **Mất hoặc đổi khoá = khoá API đã lưu không giải mã được** (AI báo lỗi rõ, chị nhập lại khoá); muốn xoay khoá thì đặt `khoa_moi,khoa_cu`. Giữ một bản ở nơi an toàn ngoài máy chủ (bản sao lưu CSDL không có khoá này). |
 | `OWNER_EMAIL`, `OWNER_PASSWORD` | Tài khoản chị, tạo **một lần** khi API khởi động lần đầu. Sau đó đổi mật khẩu trong bàn làm việc; đổi biến này không đổi mật khẩu tài khoản đã có (nên thay bằng chuỗi ngẫu nhiên để khỏi lộ mật khẩu đầu). |
 
 ### Nên đặt
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `AI_PROVIDER` | `fake` | `anthropic` (Claude, cần `ANTHROPIC_API_KEY`), `openrouter` (cần `OPENROUTER_API_KEY`) hoặc `fake` (AI giả, chỉ để chạy thử). Chị đổi được ở *Cài đặt → AI và khoá API*; cấu hình đã lưu ở đó **ghi đè** các biến AI ở đây (xem mục 6). |
-| `ANTHROPIC_API_KEY` | trống | Khoá Claude API. Nên nhập ở *Cài đặt → AI và khoá API* (mã hoá trong CSDL) thay vì để trong env. |
+| `AI_PROVIDER` | `fake` | `anthropic` (Claude, cần `ANTHROPIC_API_KEY`), `openrouter` (cần `OPENROUTER_API_KEY`) hoặc `fake` (AI giả, chỉ để chạy thử). Chị đổi được ở *Trợ giúp AI → Nhà cung cấp*; cấu hình đã lưu ở đó **ghi đè** các biến AI ở đây (xem mục 6). |
+| `ANTHROPIC_API_KEY` | trống | Khoá Claude API. Nên nhập ở *Trợ giúp AI → Nhà cung cấp* (mã hoá trong CSDL) thay vì để trong env. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` | trống, `https://openrouter.ai/api/v1` | Khoá và địa chỉ OpenRouter (API tương thích OpenAI). |
-| `AI_MONTHLY_BUDGET_VND` | `1500000` | Trần chi phí AI mỗi tháng (VND); chạm trần thì mọi tác vụ AI dừng và tạo việc chờ chị. Chị đổi được trên giao diện (*Tự chủ → Chi phí AI*), giá trị trên giao diện ghi đè biến này. `0` = không giới hạn. |
+| `AI_MONTHLY_BUDGET_VND` | `1500000` | Trần chi phí AI mỗi tháng (VND); chạm trần thì mọi tác vụ AI dừng và tạo việc chờ chị. Chị đổi được trên giao diện (*Trợ giúp AI → Chi phí AI*), giá trị trên giao diện ghi đè biến này. `0` = không giới hạn. |
 | `AI_MODEL_SMART` / `AI_MODEL_FAST` | `claude-opus-5-5` / `claude-haiku-5-5` | Model cho tác vụ khó / nhanh. |
 | `COOKIE_SECURE` | `true` | Cookie phiên chỉ gửi qua HTTPS. Chỉ đặt `false` khi chạy thử bằng HTTP. |
 | `COOKIE_DOMAIN` | trống | Để trống (cookie theo đúng tên miền đang mở). |
@@ -137,8 +137,8 @@ Các driver thật đều **viết theo tài liệu công khai, chưa thử vớ
 
 | Tích hợp | Biến bật | Khoá cần đặt |
 |---|---|---|
-| AI | *Cài đặt → AI và khoá API* (không cần Redeploy), hoặc `AI_PROVIDER=anthropic` / `openrouter` | `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` (hoặc nhập ở Cài đặt) |
-| Nguồn hàng | *Săn hàng → Cài đặt → Nguồn hàng* (chọn từng sàn, không cần Redeploy), hoặc `SOURCES_DRIVER=web` (Claude + web search, cần AI thật) / `onebound` (1688/Taobao) / `rakuten` | `ONEBOUND_API_KEY`, `ONEBOUND_API_SECRET`, `RAKUTEN_APPLICATION_ID`, `RAKUTEN_ACCESS_KEY` (hoặc nhập ở Cài đặt) — xem [source-accounts.md](source-accounts.md) |
+| AI | *Trợ giúp AI → Nhà cung cấp* (không cần Redeploy), hoặc `AI_PROVIDER=anthropic` / `openrouter` | `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` (hoặc nhập ở Trợ giúp AI) |
+| Nguồn hàng | *Săn hàng → Cài đặt → Nguồn hàng* (chọn từng sàn, không cần Redeploy), hoặc `SOURCES_DRIVER=web` (Claude + web search, cần AI thật) / `onebound` (1688/Taobao) / `rakuten` | `ONEBOUND_API_KEY`, `ONEBOUND_API_SECRET`, `RAKUTEN_APPLICATION_ID`, `RAKUTEN_ACCESS_KEY` (hoặc nhập ở Trợ giúp AI) — xem [source-accounts.md](source-accounts.md) |
 | Thanh toán | `PAYMENTS_DRIVER=sepay` | `SEPAY_WEBHOOK_SECRET`, `SEPAY_API_KEY`, `BANK_CODE` (mã BIN hoặc VCB/MB…), `BANK_ACCOUNT_NO`, `BANK_ACCOUNT_NAME`, `PAYMENT_CODE_PREFIX` (khớp «Cấu hình mã thanh toán» trên SePay) |
 | Vận chuyển | `SHIPPING_DRIVER=ghn` hoặc `ghtk` (hoặc bật hãng trong cài đặt «Hãng giao đang bật») | GHN: `GHN_TOKEN`, `GHN_SHOP_ID`. GHTK: `GHTK_TOKEN`, `GHTK_PICK_NAME`, `GHTK_PICK_TEL`, `GHTK_PICK_ADDRESS`, `GHTK_PICK_DISTRICT`, `GHTK_PICK_WARD`. Chung: `SHIPPING_FROM_PROVINCE`. Môi trường thử của hãng: `GHN_ENV=dev` / `GHTK_ENV=dev` |
 | Đăng bài + hộp thư | `SOCIAL_CHANNEL_DRIVERS=facebook=meta,instagram=meta,threads=meta,zalo_oa=zalo_oa,tiktok=tiktok_draft` (một cấu hình chung cho đăng bài và hộp thư; kênh không khai dùng `SOCIAL_DRIVER`, mặc định `mock`; tên cũ `meta_publish`, `zalo_oa_publish`, `tiktok_draft_publish` vẫn được nhận) | Meta: `META_APP_ID`, `META_APP_SECRET`, `META_PAGE_ID`, `META_PAGE_TOKEN`, `META_IG_USER_ID`, `THREADS_USER_ID`, `THREADS_ACCESS_TOKEN`, `META_GRAPH_VERSION`. TikTok: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_ACCESS_TOKEN`. Zalo: `ZALO_OA_ID`, `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_AUTHOR`, `ZALO_OA_BROADCAST=1` (gửi bài luôn) |
@@ -148,8 +148,8 @@ Các driver thật đều **viết theo tài liệu công khai, chưa thử vớ
 | Báo tin cho khách (g5) | `NOTIFY_CHANNEL_DRIVERS=zalo_oa=zalo_zns,email=email` (kênh không khai dùng `NOTIFY_DRIVER`, mặc định `mock`). Kênh chính / dự phòng chị chọn trong *Cài đặt* (`orders.notify_channel`, `orders.notify_fallback_channels`, vd `["email"]`); màn *Đơn hàng → Cài đặt → Mẫu tin* hiện kênh nào đang bật và tin nào gửi lỗi | Zalo ZNS (ZBS Template Message): `ZALO_APP_ID`, `ZALO_APP_SECRET` (khoá bí mật **ứng dụng**), `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_REFRESH_TOKEN`, `ZALO_ZNS_TEMPLATES` (JSON loại tin → `template_id` + `params`, xem `api/.env.example`; mã đăng nhập «Của tôi» là loại tin `login_code`, ô `ma_dang_nhap` — cần một mẫu OTP riêng), `ZALO_ZNS_DEVELOPMENT=true` để gửi thử tới quản trị viên. Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` (`starttls`/`ssl`/`none`), `SMTP_TIMEOUT_SECONDS` |
 | Hoá đơn điện tử (`EINVOICE_DRIVER`) | — | Hiện chỉ có `mock` (chưa chọn nhà cung cấp, xem [status.md](status.md)). Ở prod driver `mock` **từ chối phát hành** (báo lỗi rõ cho chị), không phát số hoá đơn giả. |
 
-**AI đổi ngay trên giao diện.** Chị vào *Cài đặt → AI và khoá API*: chọn nhà cung cấp, dán khoá (lưu mã hoá bằng
-`SECRETS_ENCRYPTION_KEY`, chỉ hiện dạng che `sk-ant-…8AAA`), chọn model và độ kỹ cho «Việc khó»/«Việc nhanh», trần tháng,
+**AI đổi ngay trên giao diện.** Chị vào *Trợ giúp AI → Nhà cung cấp*: chọn nhà cung cấp, dán khoá (lưu mã hoá bằng
+`SECRETS_ENCRYPTION_KEY`, chỉ hiện dạng che `sk-ant-…8AAA`), chọn model và độ kỹ cho «Việc khó»/«Việc nhanh» (trần tháng đặt ở *Trợ giúp AI → Chi phí AI*),
 bấm *Kiểm tra kết nối* (gửi một câu rất ngắn tới từng model, có tốn một ít tiền) rồi *Lưu*. Có hiệu lực ngay ở API, worker
 thấy sau tối đa 5 giây; không cần Redeploy. Thứ tự ưu tiên: **Cài đặt > biến môi trường > mặc định** — trường nào để trống ở
 Cài đặt thì lấy biến môi trường. Đang chạy bằng biến môi trường mà muốn chuyển sang Cài đặt: chạy một lần
@@ -225,7 +225,7 @@ Thử khôi phục định kỳ trên máy khác (hoặc bằng `KEEP=1 scripts/
 - [ ] `COOKIE_SECURE=true` (mặc định), `COOKIE_DOMAIN` trống.
 - [ ] **Tắt cờ demo:** `HC_DEMO_ACTIONS` trống; không dựng dữ liệu mẫu trên prod — `python -m app.seed --demo` ở `APP_ENV=prod` tự từ chối (chỉ chạy khi thêm `--allow-prod`, dành cho bản thử; nếu đã chạy thì xoá dữ liệu mẫu trước khi mở bán).
 - [ ] `SECRETS_ENCRYPTION_KEY` đặt riêng (khoá Fernet) và đã cất một bản ngoài máy chủ.
-- [ ] AI thật: chọn nhà cung cấp + khoá ở *Cài đặt → AI và khoá API* (hoặc `AI_PROVIDER` + khoá trong env), bấm *Kiểm tra kết nối* thấy cả hai tầng «Được»; đặt **trần chi phí AI** (`AI_MONTHLY_BUDGET_VND` hoặc trên *Tự chủ → Chi phí AI*) và kiểm một tác vụ AI chạy được.
+- [ ] AI thật: chọn nhà cung cấp + khoá ở *Trợ giúp AI → Nhà cung cấp* (hoặc `AI_PROVIDER` + khoá trong env), bấm *Kiểm tra kết nối* thấy cả hai tầng «Được»; đặt **trần chi phí AI** (`AI_MONTHLY_BUDGET_VND` hoặc trên *Trợ giúp AI → Chi phí AI*) và kiểm một tác vụ AI chạy được.
 - [ ] Mức tự chủ AI vẫn «thận trọng»: mọi thứ khách nhìn thấy đều chờ chị duyệt (*Tự chủ*).
 - [ ] **Không mở bán khi `PAYMENTS_DRIVER=mock`**: ở prod webhook mock 404 nên chuyển khoản không bao giờ tự khớp. Bật `sepay`, chuyển khoản thử một đơn nhỏ, thấy đơn tự chuyển «đã trả».
 - [ ] Báo tin cho khách: màn *Đơn hàng → Cài đặt → Mẫu tin* không còn kênh nào ghi «driver giả» / «chưa cấu hình»; gửi thử một mốc (ZNS: `ZALO_ZNS_DEVELOPMENT=true` tới số quản trị viên) rồi tắt cờ đó.

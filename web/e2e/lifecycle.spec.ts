@@ -80,7 +80,7 @@ test("một món hàng từ đề tìm tới đánh giá của khách", async ({
   // từ việc chờ bấm «Mở chi tiết» tới đúng màn hình đơn đặt mẫu
   await page.goto(`/desk/duyet?id=${samplePo.approval_item_id}`);
   await page.getByRole("dialog").getByRole("link", { name: "Mở chi tiết →" }).click();
-  await expect(page).toHaveURL(new RegExp(`/desk/nguon-cung/don/${samplePo.id}`));
+  await expect(page).toHaveURL(new RegExp(`/desk/nhap-hang/don/${samplePo.id}`));
   await expect(main.getByText(samplePo.code).first()).toBeVisible();
   await approveInQueue(page, samplePo.approval_item_id, samplePo.code);
   expect((await api<{ status: string }>(page.request, "get", `/api/desk/supply/purchase-orders/${samplePo.id}`)).status).toBe("approved");
@@ -112,7 +112,7 @@ test("một món hàng từ đề tìm tới đánh giá của khách", async ({
 
   // ---- d2/d3: giá vốn về tay + đề xuất giá → chị duyệt giá trong hàng chờ --------------------------------------
   await api(page.request, "post", "/api/desk/supply/cost-sheets", { candidate_id: candId, unit_price_amount: "38", currency: "CNY", weight_grams: 300 });
-  await page.goto(`/desk/nguon-cung/gia-von/${candId}`);
+  await page.goto(`/desk/nhap-hang/gia-von/${candId}`);
   await expect(main.getByText(/Giá vốn về tay|về tay/).first()).toBeVisible();
   const proposal = await api<{ approval_item_id: string }>(page.request, "post", "/api/desk/supply/price-proposals", { candidate_id: candId });
   await approveInQueue(page, proposal.approval_item_id, `Giá bán ${title}`);
@@ -275,9 +275,9 @@ test("một món hàng từ đề tìm tới đánh giá của khách", async ({
   await expect(main.getByRole("heading", { level: 2, name: new RegExp(`^${pendingShown} việc chờ chị`) })).toBeVisible();
   // nhật ký AI hôm nay: trang đầu chỉ 20 việc mới nhất, các bài song song (và chính bài này sau khi đăng) đẩy bài đăng
   // xuống trang sau → lọc theo việc «Đăng bài lên mạng xã hội» và tìm đúng bài Facebook của món này
-  await page.goto(`/desk/nhat-ky-ai?ngay=hom-nay&action=content.publish_post`);
+  await page.goto(`/desk/tro-giup-ai/nhat-ky?ngay=hom-nay&action=content.publish_post`);
   await expect(main.getByText(`Đăng Facebook: ${product.name}`).first()).toBeVisible();
-  await page.goto("/desk/bao-cao");
+  await page.goto("/desk/so-sach/bao-cao");
   await main.getByRole("button", { name: "Lập lại" }).click();
   await expect(page.getByText("Đã lập báo cáo tuần này")).toBeVisible();
   const reports = await api<{ items: { revenue_vnd: number; week_start: string }[] }>(page.request, "get", "/api/desk/finance/reports");

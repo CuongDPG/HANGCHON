@@ -22,7 +22,7 @@ from app.modules.supply.models import (
     SupplierMessageStatus,
 )
 
-GROUP = "Nguồn cung"
+GROUP = "Nhập hàng"
 
 control.register_action(
     "supply.set_price",
@@ -207,11 +207,11 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     missing = len(await service.document_warnings(db))
     out = [
         control.Stat(key="supply.arriving", label="Lô hàng đang về", value=int(arriving or 0),
-                     href="/desk/nguon-cung?tab=lo-hang", order=40),
+                     href="/desk/nhap-hang?tab=lo-hang", order=40),
     ]  # fmt: skip
     if missing:
         out.append(
             control.Stat(key="supply.missing_docs", label="Lô thiếu chứng từ", value=missing,
-                         href="/desk/nguon-cung?tab=chung-tu", order=41)
+                         href="/desk/nhap-hang?tab=chung-tu", order=41)
         )  # fmt: skip
     return out

@@ -1,4 +1,4 @@
-"""Nguồn cung và giá vốn (d1–d7)."""
+"""Nhập hàng (nguồn cung) và giá vốn (d1–d7)."""
 
 from __future__ import annotations
 

@@ -48,14 +48,14 @@ export function CostScreen({ candidateId }: { candidateId: string }) {
   if (cand.isPending || sheet.isPending)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader loading backHref="/desk/nguon-cung?tab=gia-von" />
+        <PageHeader loading backHref="/desk/nhap-hang?tab=gia-von" />
         <SkeletonList rows={3} />
       </div>
     );
   if (cand.error || sheet.error)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title="Giá vốn về tay" backHref="/desk/nguon-cung?tab=gia-von" />
+        <PageHeader title="Giá vốn về tay" backHref="/desk/nhap-hang?tab=gia-von" />
         <EmptyState tone="error" title="Chưa tải được" description={(cand.error ?? sheet.error)?.message} />
       </div>
     );
@@ -64,7 +64,7 @@ export function CostScreen({ candidateId }: { candidateId: string }) {
       <PageHeader
         title="Giá vốn về tay"
         eyebrow={cand.data.card.title}
-        backHref="/desk/nguon-cung?tab=gia-von"
+        backHref="/desk/nhap-hang?tab=gia-von"
         actions={<DeskMoreMenu items={relatedItems([{ href: `/desk/ban-chon/${candidateId}`, label: "Trên bàn chọn" }])} />}
       />
       <CostForm key={sheet.data?.id ?? "new"} cand={cand.data} sheet={sheet.data ?? null} />

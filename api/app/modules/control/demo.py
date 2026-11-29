@@ -24,11 +24,11 @@ DEMO_ACTIONS = [
     ("demo.reorder_reminder", "Nhắn nhắc khách mua lại", "Khách", "ask", True, False),
     ("demo.publish_scheduled", "Đăng bài chị đã duyệt theo lịch", "Nội dung", "auto", True, False),
     ("demo.publish_post", "Soạn và đăng bài mới", "Nội dung", "ask", True, False),
-    ("demo.price_proposal", "Đề xuất giá bán", "Nguồn cung", "ask", True, False),
+    ("demo.price_proposal", "Đề xuất giá bán", "Nhập hàng", "ask", True, False),
     ("demo.match_payment", "Khớp khoản chuyển tới với đơn", "Đơn hàng", "auto", False, False),
     ("demo.create_shipment", "Tạo vận đơn", "Đơn hàng", "auto", False, False),
     ("demo.refund", "Khiếu nại, đổi trả, hoàn tiền", "Đơn hàng", "ask", True, True),
-    ("demo.supplier_order", "Đặt hàng và trả tiền nhà cung cấp", "Nguồn cung", "ask", False, True),
+    ("demo.supplier_order", "Đặt hàng và trả tiền nhà cung cấp", "Nhập hàng", "ask", False, True),
 ]
 
 RETURNED: list[str] = []

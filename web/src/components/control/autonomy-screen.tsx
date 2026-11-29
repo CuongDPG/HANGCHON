@@ -21,7 +21,7 @@ import {
 import { isOwner, useSession } from "@/lib/api/auth";
 import { useAICosts, useAutonomy, useSetAutonomy, type AutonomyRow } from "@/lib/api/control";
 import { formatNumber, formatVndCompact } from "@/lib/format";
-import { AUTONOMY_SECTIONS } from "@/lib/desk-sections";
+import { AI_SECTIONS } from "@/lib/desk-sections";
 
 type Settable = "auto" | "ask" | "off";
 
@@ -62,7 +62,7 @@ export function AutonomyScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={AUTONOMY_SECTIONS} active="autonomy" />
+      <PageHeader sections={AI_SECTIONS} active="autonomy" />
 
       {isPending ? (
         <SkeletonList rows={4} />
@@ -174,7 +174,7 @@ export function AICostCard() {
   const limited = data.budget_vnd > 0;
   const tone = data.used_pct >= 100 ? "danger" : data.used_pct >= 80 ? "warning" : "success";
   return (
-    <CardLink href="/desk/tu-chu/chi-phi-ai" tone="soft" className="flex flex-col gap-2">
+    <CardLink href="/desk/tro-giup-ai/chi-phi" tone="soft" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[15px] font-semibold">
           {limited ? `Trần chi phí AI: ${formatVndCompact(data.budget_vnd)} mỗi tháng` : "Chi phí AI: chưa đặt trần"}

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { isOwner, useSession } from "@/lib/api/auth";
 import { useGenerateReport, useReports, type WeeklyReport } from "@/lib/api/finance";
+import { BOOKS_SECTIONS } from "@/lib/desk-sections";
 import { formatNumber, formatVndCompact } from "@/lib/format";
 import { useUrlParam } from "@/lib/use-url-param";
 
@@ -36,7 +37,7 @@ function minutesText(m: number): string {
   return m % 60 ? `${h} giờ ${m % 60} phút` : `${h} giờ`;
 }
 
-/** Báo cáo tuần (i5): bốn con số, món và bài ra đơn, AI rút ra gì, thời gian chị dành cho việc duyệt. */
+/** Sổ sách → Báo cáo: báo cáo tuần (i5): bốn con số, món và bài ra đơn, AI rút ra gì, thời gian chị dành cho việc duyệt. */
 export function ReportScreen() {
   const { data, isPending, error, refetch } = useReports();
   const [id, setId] = useUrlParam<string>("tuan", "");
@@ -59,7 +60,7 @@ export function ReportScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Báo cáo tuần" actions={report ? regen : null} />
+      <PageHeader sections={BOOKS_SECTIONS} active="bao-cao" actions={report ? regen : null} />
       {isPending ? (
         <SkeletonList rows={3} />
       ) : error ? (
@@ -124,7 +125,7 @@ function ReportBody({ r }: { r: WeeklyReport }) {
           label="đơn từ khách cũ"
           hint={r.order_count ? `${r.returning_customer_count}/${r.customer_count} khách` : undefined}
         />
-        <StatTile value={formatVndCompact(r.ai_cost_vnd)} label="chi phí AI" href="/desk/tu-chu/chi-phi-ai" />
+        <StatTile value={formatVndCompact(r.ai_cost_vnd)} label="chi phí AI" href="/desk/tro-giup-ai/chi-phi" />
       </div>
 
       <Card>

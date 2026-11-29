@@ -128,7 +128,7 @@ Nguồn: [TMAPI bắt đầu](https://tmapi.top/docs/start) · [OT Commerce bả
 
 ## «AI tìm trên web» (driver `web`, không cần tài khoản sàn)
 
-Chỉ cần AI thật (Claude hoặc OpenRouter) ở *Cài đặt → AI*. Khi AI còn giả lập, thẻ báo kết quả là dữ liệu mẫu.
+Chỉ cần AI thật (Claude hoặc OpenRouter) ở *Trợ giúp AI → Nhà cung cấp*. Khi AI còn giả lập, thẻ báo kết quả là dữ liệu mẫu.
 
 - **Làm được:** tìm tin rao bằng `web_search` (`site:<sàn>`) và đọc trang công khai bằng `web_fetch`. Kết quả tốt với
   Rakuten, Amazon Nhật, Alibaba.com và phần lớn trang bán lẻ.

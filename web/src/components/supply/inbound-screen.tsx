@@ -38,14 +38,14 @@ export function InboundScreen({ id }: { id: string }) {
   if (isPending)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader loading backHref="/desk/nguon-cung?tab=lo-hang" />
+        <PageHeader loading backHref="/desk/nhap-hang?tab=lo-hang" />
         <SkeletonList rows={3} />
       </div>
     );
   if (error)
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader title="Không mở được lô hàng" backHref="/desk/nguon-cung?tab=lo-hang" />
+        <PageHeader title="Không mở được lô hàng" backHref="/desk/nhap-hang?tab=lo-hang" />
         <EmptyState tone="error" title="Chưa tải được" description={error.message} />
       </div>
     );
@@ -78,7 +78,7 @@ function InboundDetail({ s }: { s: Inbound }) {
       <PageHeader
         title={INBOUND_LABELS[s.status]}
         eyebrow={`Lô hàng${s.code ? ` · ${s.code}` : ""}`}
-        backHref="/desk/nguon-cung?tab=lo-hang"
+        backHref="/desk/nhap-hang?tab=lo-hang"
       />
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Card>
@@ -111,7 +111,7 @@ function InboundDetail({ s }: { s: Inbound }) {
           <Card>
             <DataList
               items={[
-                { label: "Đơn", value: s.purchase_order_id ? <Link className="text-accent hover:underline" href={`/desk/nguon-cung/don/${s.purchase_order_id}`}>{s.po_code}</Link> : "—" },
+                { label: "Đơn", value: s.purchase_order_id ? <Link className="text-accent hover:underline" href={`/desk/nhap-hang/don/${s.purchase_order_id}`}>{s.po_code}</Link> : "—" },
                 { label: "Nhà cung cấp", value: s.supplier_name ?? "—" },
                 { label: "Dự kiến về", value: s.eta ? <DateTime value={s.eta} format="date" /> : "—" },
                 ...(s.received_at ? [{ label: "Đã về", value: <DateTime value={s.received_at} format="dateTime" /> }] : []),

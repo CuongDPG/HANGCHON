@@ -60,6 +60,8 @@ from app.modules.control.schemas import (
     IntegrationOut,
     IntentOut,
     LoginIn,
+    NavPinsIn,
+    NavPinsOut,
     PasswordChange,
     ReturnIn,
     SettingOut,
@@ -141,6 +143,18 @@ async def logout(response: Response) -> Response:
 @auth_router.get("/me", response_model=UserOut)
 async def me(user: CurrentUser) -> User:
     return user
+
+
+@auth_router.get("/me/nav-pins", response_model=NavPinsOut, summary="Tiện ích đã ghim lên thanh dưới")
+async def get_nav_pins(user: CurrentUser, db: DbSession) -> NavPinsOut:
+    return NavPinsOut(pins=await service.get_nav_pins(db, user))
+
+
+@auth_router.patch("/me/nav-pins", response_model=NavPinsOut, summary="Ghim tiện ích (tối đa 4, riêng từng người)")
+async def update_nav_pins(body: NavPinsIn, user: CurrentUser, db: DbSession) -> NavPinsOut:
+    if len(set(body.pins)) != len(body.pins):
+        raise BadRequest("Mỗi tiện ích chỉ ghim một lần.")
+    return NavPinsOut(pins=await service.set_nav_pins(db, user, body.pins))
 
 
 @auth_router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
@@ -417,7 +431,7 @@ async def update_settings(body: SettingsBulkUpdate, user: OwnerUser, db: DbSessi
 @router.patch("/settings/{key}", response_model=SettingOut)
 async def update_setting(key: str, body: SettingUpdate, user: OwnerUser, db: DbSession) -> dict:
     if key.startswith(
-        (channel_config.PREFIX, source_config.PREFIX, source_profiles.PREFIX)
+        (channel_config.PREFIX, source_config.PREFIX, source_profiles.PREFIX, service.NAV_PINS_PREFIX)
     ):  # chỉ sửa qua màn hình riêng
         raise BadRequest("Cài đặt này sửa ở Nội dung → Cài đặt → Kênh bán / Săn hàng → Cài đặt → Nguồn hàng.")
     _check_setting_value(key, body.value)

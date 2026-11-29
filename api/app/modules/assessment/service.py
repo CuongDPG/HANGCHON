@@ -238,7 +238,7 @@ async def cost_view(db: AsyncSession, c: Candidate, a: Assessment | None) -> dic
             "landed_cost_vnd": sheet.landed_cost_vnd,
             "lines": lines,
             "assumptions": [sheet.assumptions] if sheet.assumptions else [],
-            "note": "Theo bảng giá vốn của Nguồn cung.",
+            "note": "Theo bảng giá vốn của Nhập hàng.",
         }
     est = estimate_landed(c.price_amount, c.price_currency, weight_grams=_weight(c, a), rates=await _rates(db))
     if est is None:
@@ -248,7 +248,7 @@ async def cost_view(db: AsyncSession, c: Candidate, a: Assessment | None) -> dic
         "landed_cost_vnd": est.total_vnd,
         "lines": est.lines,
         "assumptions": est.assumptions,
-        "note": "Ước tính sơ bộ — chưa có bảng giá vốn của Nguồn cung.",
+        "note": "Ước tính sơ bộ — chưa có bảng giá vốn của Nhập hàng.",
     }
 
 

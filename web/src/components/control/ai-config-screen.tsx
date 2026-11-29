@@ -14,6 +14,7 @@ import {
   EmptyState,
   InlineSelect,
   Input,
+  PageHeader,
   SectionLabel,
   Segmented,
   SkeletonList,
@@ -33,9 +34,8 @@ import {
   type AIProviderInfo,
   type AITestResult,
 } from "@/lib/api/control";
+import { AI_SECTIONS } from "@/lib/desk-sections";
 import { formatNumber, formatVnd } from "@/lib/format";
-import { SettingsHeader } from "./settings-nav";
-import { OwnerOnly } from "./settings-screens";
 
 const EFFORT_LABELS: Record<AIEffort, string> = { low: "Thấp", medium: "Vừa", high: "Cao", max: "Tối đa" };
 const TIERS = [
@@ -43,15 +43,25 @@ const TIERS = [
   { key: "fast", title: "Việc nhanh", hint: "Phân loại, tóm tắt ngắn, trả lời mẫu — cần nhanh, rẻ." },
 ] as const;
 
-/** Cài đặt → «AI và khoá API»: chọn nhà cung cấp AI, khoá API (mã hoá khi lưu), model và độ kỹ từng tầng, trần tháng. */
+/**
+ * Trợ giúp AI → «Nhà cung cấp»: chọn nhà cung cấp AI, khoá API (mã hoá khi lưu), model và độ kỹ từng tầng.
+ * Trần chi phí tháng đặt ở Trợ giúp AI → Chi phí AI (một chỗ duy nhất).
+ */
 export function AIConfigScreen() {
   const { user } = useSession();
   const owner = isOwner(user);
   const { data, isPending, error, refetch } = useAIConfig(owner);
-  if (user && !owner) return <OwnerOnly />;
+  const header = <PageHeader sections={AI_SECTIONS} active="provider" />;
+  if (user && !owner)
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <EmptyState title="Chỉ chị (chủ cửa hàng) xem được phần này" />
+      </div>
+    );
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader />
+      {header}
       {isPending ? (
         <SkeletonList rows={4} />
       ) : error ? (
@@ -100,7 +110,6 @@ function AIConfigBody({ data }: { data: AIConfig }) {
   const clearKey = useClearAIKey();
   const [provider, setProvider] = useState(data.provider);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(data.providers.map((p) => [p.name, draftOf(p)])));
-  const [budget, setBudget] = useState(String(data.monthly_budget_vnd));
   const [activate, setActivate] = useState(true);
   const [results, setResults] = useState<{ provider: string; results: AITestResult[] } | null>(null);
 
@@ -109,7 +118,6 @@ function AIConfigBody({ data }: { data: AIConfig }) {
   const draft = drafts[info.name];
   const isFake = info.name === "fake";
   const switching = info.name !== data.provider || data.source !== "settings";
-  const budgetVnd = Number(budget.replace(/\D/g, "") || 0);
   const set = (patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [info.name]: { ...d[info.name], ...patch } }));
 
   function input(): AIConfigInput {
@@ -135,7 +143,7 @@ function AIConfigBody({ data }: { data: AIConfig }) {
       });
       if (!ok) return;
     }
-    await save.mutateAsync({ ...input(), monthly_budget_vnd: budgetVnd, activate: doActivate });
+    await save.mutateAsync({ ...input(), activate: doActivate });
     set({ api_key: "" });
     notifySuccess(doActivate ? `Đã lưu, đang dùng ${info.label}` : `Đã lưu cấu hình ${info.label}`);
   }
@@ -273,18 +281,6 @@ function AIConfigBody({ data }: { data: AIConfig }) {
               );
             })
           : null}
-
-        <fieldset className="flex min-w-0 flex-col gap-3">
-          <SectionLabel>Trần chi phí</SectionLabel>
-          <Input
-            label="Trần mỗi tháng"
-            inputMode="numeric"
-            trailing="đ"
-            value={budget === "" ? "" : formatNumber(budgetVnd)}
-            onChange={(e) => setBudget(e.target.value)}
-            hint={`Chạm trần thì AI dừng và hỏi chị. Để 0 nếu không muốn giới hạn.${data.budget_source === "env" ? " Đang theo biến môi trường." : ""}`}
-          />
-        </fieldset>
 
         {switching ? (
           <Checkbox

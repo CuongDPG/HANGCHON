@@ -1,11 +1,8 @@
 import {
-  BarChart3,
+  BellRing,
   BookOpenText,
-  Sunrise,
-  ClipboardCheck,
+  Bot,
   Factory,
-  Gauge,
-  History,
   LayoutGrid,
   Megaphone,
   Package,
@@ -17,31 +14,36 @@ import {
 } from "lucide-react";
 
 /**
- * Bản đồ route của bàn làm việc — MỘT nguồn duy nhất cho điều hướng dưới, mục «Thêm», cột trái trên máy tính.
+ * Bản đồ route của bàn làm việc — MỘT nguồn duy nhất cho hàng menu trên (máy tính), thanh dưới + trang «Tiện ích» (điện thoại).
  * Đã khai báo đủ mọi khu: agent làm màn hình chỉ cần sửa trang trong `src/app/desk/(app)/<khu>/`,
  * KHÔNG cần sửa file này (trừ khi thêm khu mới hẳn).
  *
  * `features`: mã chức năng trong docs/features.md mà khu này phục vụ.
+ * `also`: tiền tố đường dẫn khác cũng thuộc khu (vd. Nhắc việc gồm cả /desk/duyet).
  */
 export type DeskNavItem = {
   key: string;
   href: string;
   label: string;
-  /** Mô tả một dòng, hiện ở mục «Thêm» và trang giữ chỗ. */
+  /** Mô tả một dòng (trang giữ chỗ). */
   description: string;
   icon: LucideIcon;
   features: string[];
+  also?: string[];
+  /** Nhóm «Quản trị» ở cuối trang Tiện ích. */
+  admin?: boolean;
 };
 
-/** 6 mục điều hướng chính theo đường đi của món hàng: Hôm nay → Săn hàng → Bàn chọn → Sản phẩm → Nội dung → Khách. */
-export const DESK_PRIMARY_NAV: DeskNavItem[] = [
+/** Mọi khu theo đường đi của công việc: Nhắc việc → Săn hàng → Bàn chọn → Nhập hàng → Sản phẩm → Nội dung → Đơn hàng → Khách → Sổ sách → Trợ giúp AI → Cài đặt. */
+export const DESK_NAV: DeskNavItem[] = [
   {
-    key: "today",
+    key: "reminders",
     href: "/desk",
-    label: "Hôm nay",
-    description: "Việc chờ chị, việc AI đã làm, số đơn, tiền về.",
-    icon: Sunrise,
-    features: ["i1"],
+    label: "Nhắc việc",
+    description: "Hôm nay: việc chờ chị, việc AI đã làm, số đơn, tiền về; Chờ duyệt: mọi thứ AI làm xong cần chị gật.",
+    icon: BellRing,
+    features: ["i1", "i2"],
+    also: ["/desk/duyet"],
   },
   {
     key: "sourcing",
@@ -60,6 +62,14 @@ export const DESK_PRIMARY_NAV: DeskNavItem[] = [
     features: ["c1", "c2", "c3", "c4", "c5", "c6"],
   },
   {
+    key: "supply",
+    href: "/desk/nhap-hang",
+    label: "Nhập hàng",
+    description: "Nhà cung cấp, giá vốn về tay, đặt mẫu và đặt lô, lô hàng đang về.",
+    icon: Factory,
+    features: ["d1", "d2", "d3", "d4", "d5", "d6", "d7"],
+  },
+  {
     key: "products",
     href: "/desk/san-pham",
     label: "Sản phẩm",
@@ -76,18 +86,6 @@ export const DESK_PRIMARY_NAV: DeskNavItem[] = [
     features: ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"],
   },
   {
-    key: "customers",
-    href: "/desk/khach",
-    label: "Khách",
-    description: "Hộp thư gộp, sổ khách, nhóm khách quen, nhắc mua lại.",
-    icon: UsersRound,
-    features: ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"],
-  },
-];
-
-/** Mục «Thêm» (điện thoại: mở danh sách; máy tính: nhóm sau ở cột trái). */
-export const DESK_MORE_NAV: DeskNavItem[] = [
-  {
     key: "orders",
     href: "/desk/don-hang",
     label: "Đơn hàng",
@@ -96,64 +94,50 @@ export const DESK_MORE_NAV: DeskNavItem[] = [
     features: ["g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8", "g9"],
   },
   {
-    key: "supply",
-    href: "/desk/nguon-cung",
-    label: "Nguồn cung",
-    description: "Nhà cung cấp, giá vốn về tay, đặt mẫu và đặt lô, lô hàng đang về.",
-    icon: Factory,
-    features: ["d1", "d2", "d3", "d4", "d5", "d6", "d7"],
-  },
-  {
-    key: "approvals",
-    href: "/desk/duyet",
-    label: "Chờ duyệt",
-    description: "Mọi thứ AI làm xong cần chị gật: duyệt, sửa rồi duyệt, trả lại.",
-    icon: ClipboardCheck,
-    features: ["i2"],
-  },
-  {
-    key: "autonomy",
-    href: "/desk/tu-chu",
-    label: "Mức tự chủ",
-    description: "Việc nào AI tự làm, việc nào phải hỏi chị; trần chi phí AI.",
-    icon: Gauge,
-    features: ["i3", "k2"],
-  },
-  {
-    key: "ai-log",
-    href: "/desk/nhat-ky-ai",
-    label: "Nhật ký AI",
-    description: "AI đã làm gì, dựa vào đâu; hoàn tác được.",
-    icon: History,
-    features: ["i4", "k3"],
-  },
-  {
-    key: "reports",
-    href: "/desk/bao-cao",
-    label: "Báo cáo",
-    description: "Báo cáo tuần: doanh thu, biên lợi nhuận, khách quay lại, bài hiệu quả.",
-    icon: BarChart3,
-    features: ["i5", "f7"],
+    key: "customers",
+    href: "/desk/khach",
+    label: "Khách",
+    description: "Hộp thư gộp, sổ khách, nhóm khách quen, nhắc mua lại.",
+    icon: UsersRound,
+    features: ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"],
   },
   {
     key: "books",
     href: "/desk/so-sach",
     label: "Sổ sách",
-    description: "Sổ doanh thu, chi phí, bảng kê khai thuế, hoá đơn điện tử.",
+    description: "Sổ thu chi, chi phí, hoá đơn điện tử, báo cáo tuần.",
     icon: BookOpenText,
-    features: ["k1", "k5"],
+    features: ["k1", "k5", "i5", "f7"],
+  },
+  {
+    key: "ai",
+    href: "/desk/tro-giup-ai",
+    label: "Trợ giúp AI",
+    description: "Mức tự chủ, chi phí AI, nhật ký AI và lưu vết duyệt, nhà cung cấp AI và khoá API.",
+    icon: Bot,
+    features: ["i3", "i4", "k2", "k3"],
   },
   {
     key: "settings",
     href: "/desk/cai-dat",
     label: "Cài đặt",
-    description: "Tài khoản, người phụ giúp, kênh bán, giao diện, sao lưu.",
+    description: "Cửa hàng, tích hợp, người phụ giúp, tài khoản, sao lưu.",
     icon: Settings,
     features: ["k4"],
+    admin: true,
   },
 ];
 
-export const DESK_NAV: DeskNavItem[] = [...DESK_PRIMARY_NAV, ...DESK_MORE_NAV];
+/** Thanh dưới điện thoại: tối đa 4 tiện ích ghim (chị đổi ở trang Tiện ích) + ô «Tiện ích». */
+export const MAX_NAV_PINS = 4;
+export const DEFAULT_NAV_PINS: readonly string[] = ["reminders", "sourcing", "selection", "content"];
+export const UTILITIES_HREF = "/desk/tien-ich";
+
+/** Khoá đã ghim → mục điều hướng theo thứ tự công việc (bỏ khoá lạ, tối đa 4); chưa ghim bao giờ (`null`) → mặc định. */
+export function pinnedNav(pins: readonly string[] | null | undefined): DeskNavItem[] {
+  const keys = new Set(pins ?? DEFAULT_NAV_PINS);
+  return DESK_NAV.filter((i) => keys.has(i.key)).slice(0, MAX_NAV_PINS);
+}
 
 /** Trang ngoài khung (không cần đăng nhập / không có điều hướng). */
 export const DESK_PUBLIC_ROUTES = {
@@ -164,9 +148,15 @@ export const DESK_PUBLIC_ROUTES = {
 /** Mục điều hướng ứng với đường dẫn hiện tại (khớp tiền tố dài nhất; `/desk` chỉ khớp đúng). */
 export function findDeskNav(pathname: string): DeskNavItem | undefined {
   let best: DeskNavItem | undefined;
+  let bestLen = 0;
   for (const item of DESK_NAV) {
-    const hit = item.href === "/desk" ? pathname === "/desk" : pathname === item.href || pathname.startsWith(`${item.href}/`);
-    if (hit && (!best || item.href.length > best.href.length)) best = item;
+    for (const href of [item.href, ...(item.also ?? [])]) {
+      const hit = href === "/desk" ? pathname === "/desk" : pathname === href || pathname.startsWith(`${href}/`);
+      if (hit && href.length > bestLen) {
+        best = item;
+        bestLen = href.length;
+      }
+    }
   }
   return best;
 }

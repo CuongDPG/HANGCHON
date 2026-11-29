@@ -178,7 +178,7 @@ function TrialStep({ t }: { t: SelectionTrail }) {
         <ul className="flex flex-col gap-1.5">
           {t.samples.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
-              <Link href={`/desk/nguon-cung/don/${s.id}`} className="font-semibold text-accent hover:underline">
+              <Link href={`/desk/nhap-hang/don/${s.id}`} className="font-semibold text-accent hover:underline">
                 Đơn mẫu {s.code}
               </Link>
               <span className="flex items-center gap-2 text-ink-2">
@@ -267,7 +267,7 @@ function DecisionStep({ t }: { t: SelectionTrail }) {
 function CostStep({ t }: { t: SelectionTrail }) {
   const c = t.cost;
   return (
-    <Step n={5} title="Giá vốn và giá bán" link={<StepLink href={`/desk/nguon-cung/gia-von/${t.candidate_id}`}>Bảng giá vốn</StepLink>}>
+    <Step n={5} title="Giá vốn và giá bán" link={<StepLink href={`/desk/nhap-hang/gia-von/${t.candidate_id}`}>Bảng giá vốn</StepLink>}>
       {c.landed_cost_vnd === null ? (
         <Muted>Chưa tính giá vốn về tay.</Muted>
       ) : (

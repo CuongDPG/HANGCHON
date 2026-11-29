@@ -589,7 +589,7 @@ async def list_settings(db: AsyncSession) -> list[dict[str, Any]]:
     rows = {
         r.key: r
         for r in (await db.execute(select(AppSetting))).scalars()
-        if not r.key.startswith((CHANNEL_PREFIX, SOURCE_PREFIX, PROFILE_PREFIX))
+        if not r.key.startswith((CHANNEL_PREFIX, SOURCE_PREFIX, PROFILE_PREFIX, NAV_PINS_PREFIX))
     }
     keys = sorted(set(SETTINGS) | set(rows))
     out = []
@@ -608,6 +608,30 @@ async def list_settings(db: AsyncSession) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+# Tiện ích ghim lên thanh dưới desk — riêng từng người, một dòng `app_settings` khoá `nav_pins.<user_id>` (không lên
+# danh sách cài đặt chung, không ghi lưu vết: chỉ là cách bày giao diện).
+NAV_PINS_PREFIX = "nav_pins."
+
+
+async def get_nav_pins(db: AsyncSession, user: User) -> list[str] | None:
+    row = await db.get(AppSetting, f"{NAV_PINS_PREFIX}{user.id}")
+    return list(row.value) if row is not None else None
+
+
+async def set_nav_pins(db: AsyncSession, user: User, pins: list[str]) -> list[str]:
+    """Lưu nguyên danh sách (rỗng = không ghim mục nào, khác với chưa từng ghim)."""
+    key = f"{NAV_PINS_PREFIX}{user.id}"
+    row = await db.get(AppSetting, key)
+    if row is None:
+        row = AppSetting(key=key, value=pins)
+        db.add(row)
+    row.value = pins
+    row.updated_at = now_utc()
+    row.updated_by_id = user.id
+    await db.flush()
+    return pins
 
 
 # ---- chi phí AI --------------------------------------------------------------------------------------------------

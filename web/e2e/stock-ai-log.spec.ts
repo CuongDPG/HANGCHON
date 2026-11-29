@@ -86,7 +86,7 @@ test("tiền về được AI tự khớp và hiện trong Nhật ký AI, hoàn 
   });
   test.skip(!sim.ok(), "Cần thanh toán giả (mock)");
 
-  await page.goto("/desk/nhat-ky-ai");
+  await page.goto("/desk/tro-giup-ai/nhat-ky");
   const entry = page.getByRole("listitem").filter({ hasText: `Khớp` }).filter({ hasText: o.code }).first();
   await expect(entry).toBeVisible();
   await expect(entry.getByRole("button", { name: "Hoàn tác" })).toBeVisible();

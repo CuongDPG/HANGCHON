@@ -87,11 +87,11 @@ export function CandidateScreen({ id }: { id: string }) {
     {
       label: "Giá vốn về tay",
       value: card.landed_cost_vnd ? (
-        <Link href={`/desk/nguon-cung/gia-von/${id}`} className="font-semibold text-accent hover:underline">
+        <Link href={`/desk/nhap-hang/gia-von/${id}`} className="font-semibold text-accent hover:underline">
           <Money value={card.landed_cost_vnd} />
         </Link>
       ) : (
-        <Link href={`/desk/nguon-cung/gia-von/${id}`} className="text-accent hover:underline">
+        <Link href={`/desk/nhap-hang/gia-von/${id}`} className="text-accent hover:underline">
           Tính giá vốn
         </Link>
       ),
@@ -110,7 +110,7 @@ export function CandidateScreen({ id }: { id: string }) {
           <DeskMoreMenu
             items={relatedItems([
               { href: `/desk/san-hang/ung-vien/${card.id}`, label: "Hồ sơ thẩm định" },
-              { href: `/desk/nguon-cung/gia-von/${card.id}`, label: "Giá vốn" },
+              { href: `/desk/nhap-hang/gia-von/${card.id}`, label: "Giá vốn" },
               card.stage === "selected" && productId && { href: `/desk/san-pham/${productId}`, label: "Giá và cách bán (Sản phẩm)" },
             ])}
           />
@@ -221,7 +221,7 @@ function StageActions({ stage, busy, onGo, candidateId }: { stage: Stage; busy: 
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2 max-md:[&>button]:flex-1">{actions[stage]}</div>
       {stage === "sample" ? (
-        <ButtonLink href={`/desk/nguon-cung?tab=don&candidate=${candidateId}`} variant="ghost" size="sm" className="self-start">
+        <ButtonLink href={`/desk/nhap-hang?tab=don&candidate=${candidateId}`} variant="ghost" size="sm" className="self-start">
           Xem đơn đặt mẫu
         </ButtonLink>
       ) : null}

@@ -21,7 +21,7 @@ import {
 import { isOwner, useSession } from "@/lib/api/auth";
 import { useAICosts, useSetBudget, type AICosts } from "@/lib/api/control";
 import { formatNumber, formatVnd, formatVndCompact } from "@/lib/format";
-import { AUTONOMY_SECTIONS } from "@/lib/desk-sections";
+import { AI_SECTIONS } from "@/lib/desk-sections";
 import { useUrlParam } from "@/lib/use-url-param";
 
 function monthOptions(n = 6) {
@@ -40,7 +40,7 @@ export function AICostsScreen() {
   const { data, isPending, error, refetch } = useAICosts(month);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={AUTONOMY_SECTIONS} active="costs" />
+      <PageHeader sections={AI_SECTIONS} active="costs" />
       <Toolbar end={<InlineSelect aria-label="Tháng" value={month} onChange={setMonth} options={months} appearance="inline" />} />
       {isPending ? (
         <SkeletonList rows={3} />
@@ -192,7 +192,7 @@ function AIConfigLink() {
   const { user } = useSession();
   if (!isOwner(user)) return null;
   return (
-    <Link href="/desk/cai-dat/ai" className="flex items-center justify-between gap-3 text-[14px] text-accent hover:underline">
+    <Link href="/desk/tro-giup-ai/nha-cung-cap" className="flex items-center justify-between gap-3 text-[14px] text-accent hover:underline">
       Đổi nhà cung cấp AI, khoá API, model
       <ChevronRight className="size-4 shrink-0" aria-hidden />
     </Link>

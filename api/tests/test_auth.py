@@ -95,3 +95,20 @@ async def test_ensure_owner_is_idempotent() -> None:
         b = await ensure_owner(s, "chu@test.local", "khac-han")
         await s.commit()
     assert a is not None and b is not None and a.id == b.id and a.role == UserRole.OWNER
+
+
+async def test_nav_pins_per_user(owner_client: httpx.AsyncClient, helper_client: httpx.AsyncClient) -> None:
+    url = "/api/desk/auth/me/nav-pins"
+    assert (await owner_client.get(url)).json() == {"pins": None}  # chưa ghim → web dùng mặc định
+    r = await owner_client.patch(url, json={"pins": ["today", "orders", "books"]})
+    assert r.status_code == 200 and r.json() == {"pins": ["today", "orders", "books"]}
+    assert (await owner_client.get(url)).json() == {"pins": ["today", "orders", "books"]}
+    assert (await helper_client.get(url)).json() == {"pins": None}  # riêng từng người
+    assert (await owner_client.patch(url, json={"pins": ["a", "b", "c", "d", "e"]})).status_code == 422
+    assert (await owner_client.patch(url, json={"pins": ["a", "a"]})).status_code == 400
+    assert (await owner_client.patch(url, json={"pins": ["Không hợp lệ"]})).status_code == 422
+    # không lộ trong danh sách cài đặt chung, không sửa được qua đó
+    keys = [s["key"] for s in (await owner_client.get("/api/desk/control/settings")).json()]
+    assert not any(k.startswith("nav_pins.") for k in keys)
+    assert (await owner_client.patch(url, json={"pins": []})).json() == {"pins": []}  # bỏ hết ghim ≠ chưa ghim
+    assert (await owner_client.get(url)).json() == {"pins": []}

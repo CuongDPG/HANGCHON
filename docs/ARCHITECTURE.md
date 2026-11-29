@@ -70,7 +70,7 @@ result = await ai.run(
   `httpx`, `response_format` json_schema, plugin `web`) hoặc `fake` (hàm giả đăng ký theo tên tác vụ, dùng cho test và
   chạy thử không có khoá). Thêm provider = một tệp `app/ai/providers/<ten>.py` với lớp `@register`.
 - Cấu hình (`app/ai/config.py`): chị chọn provider, khoá (mã hoá, `SECRETS_ENCRYPTION_KEY`), model, effort, trần ở
-  *Cài đặt → AI và khoá API* (bảng `ai_provider_configs`). Thứ tự **Cài đặt > biến môi trường > mặc định**; đọc lại mỗi
+  *Trợ giúp AI → Nhà cung cấp* (bảng `ai_provider_configs`). Thứ tự **Cài đặt > biến môi trường > mặc định**; đọc lại mỗi
   lần gọi (cache 5 giây, xoá khi lưu) nên đổi là có hiệu lực ngay, kể cả worker.
 - Model mặc định: `AI_MODEL_SMART=claude-opus-5-5`, `AI_MODEL_FAST=claude-haiku-5-5` (đổi bằng env hoặc Cài đặt).
 - Mỗi lần gọi ghi một dòng `ai_runs` (tác vụ, model, token vào/ra, chi phí ước tính, thời lượng, lỗi).
@@ -152,7 +152,8 @@ tính từ số ứng viên cùng `sourcing_brief`.
   Chữ: Be Vietnam Pro (thân), Bricolage Grotesque (tiêu đề). Góc 4px. Con dấu «ĐÃ CHỌN» là dấu hiệu nhận diện (website không kèm số; desk kèm n/m).
 - Không dùng `alert/confirm/prompt` của trình duyệt: dùng `useConfirm()` và `notifySuccess/notifyError` trong `components/ui`.
 - Store: Server Components, dữ liệu sản phẩm có cấu trúc (schema.org `Product`/`Offer`), không cần tài khoản để mua.
-- Desk: 6 mục điều hướng chính (Hôm nay · Săn hàng · Bàn chọn · Sản phẩm · Nội dung · Khách) + mục «Thêm»; client gọi API
+- Desk: 11 khu theo thứ tự công việc (Nhắc việc · Săn hàng · Bàn chọn · Nhập hàng · Sản phẩm · Nội dung · Đơn hàng · Khách · Sổ sách ·
+  Trợ giúp AI · Cài đặt) — máy tính hiện đủ trên menu trên, điện thoại có 4 tiện ích ghim + «Tiện ích»; client gọi API
   qua `web/src/lib/api/<module>.ts`; trạng thái máy chủ dùng TanStack Query.
 - Mỗi module giữ file riêng: trang trong `web/src/app/desk/<khu>/**` hoặc `web/src/app/(store)/**`,
   API client trong `web/src/lib/api/<module>.ts`, component riêng trong `web/src/components/<module>/**`.

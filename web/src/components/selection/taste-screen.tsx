@@ -10,13 +10,14 @@ import {
   IconButton,
   Input,
   LevelTag,
-  PageHeader,
   ProgressBar,
   Sheet,
   SkeletonList,
   Textarea,
   notifySuccess,
 } from "@/components/ui";
+import { SettingsHeader } from "@/components/control/settings-nav";
+import { SELECTION_SETTINGS_AREA } from "@/lib/desk-sections";
 import { useRetrainTaste, useTasteProfiles, useUpdateTaste, type TasteProfile, type Trait } from "@/lib/api/selection";
 
 /** «AI đang hiểu gu chị thế nào» (c6): AI tổng hợp từ lịch sử chọn/loại, chị sửa được. */
@@ -26,9 +27,8 @@ export function TasteScreen() {
   const [editing, setEditing] = useState<TasteProfile | null>(null);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="AI hiểu gu chị thế nào"
-        backHref="/desk/ban-chon"
+      <SettingsHeader
+        area={SELECTION_SETTINGS_AREA}
         actions={
           <Button
             size="sm"

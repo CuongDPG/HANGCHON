@@ -60,7 +60,7 @@ test("Hôm nay → sửa rồi duyệt, trả lại, đổi mức tự chủ, ho
   }
 
   // i3: đổi mức một việc rồi trả về như cũ
-  await page.goto("/desk/tu-chu");
+  await page.goto("/desk/tro-giup-ai");
   const group = main(page).getByRole("radiogroup").first();
   await expect(group).toBeVisible();
   const before = await group.getByRole("radio", { checked: true }).innerText();
@@ -70,7 +70,7 @@ test("Hôm nay → sửa rồi duyệt, trả lại, đổi mức tự chủ, ho
   await expect(main(page).getByText(/Trần chi phí AI|Chi phí AI/).first()).toBeVisible();
 
   // i4: hoàn tác một việc AI tự làm
-  await page.goto("/desk/nhat-ky-ai?ngay=30-ngay");
+  await page.goto("/desk/tro-giup-ai/nhat-ky?ngay=30-ngay");
   await expect(main(page).getByRole("button", { name: /Căn cứ/ }).first()).toBeVisible();
   const undo = main(page).getByRole("button", { name: "Hoàn tác" });
   if (!(await undo.count())) await main(page).getByRole("button", { name: "Cũ hơn →" }).click();
@@ -107,7 +107,7 @@ test("Hôm nay → sửa rồi duyệt, trả lại, đổi mức tự chủ, ho
   await cmd.getByRole("button", { name: "Đóng" }).click();
 
   // i5: lập lại báo cáo tuần này
-  await page.goto("/desk/bao-cao");
+  await page.goto("/desk/so-sach/bao-cao");
   await main(page).getByRole("button", { name: "Lập lại" }).click();
   await expect(page.getByText("Đã lập báo cáo tuần này")).toBeVisible();
   await expect(main(page).getByText("AI rút ra")).toBeVisible();
@@ -115,7 +115,7 @@ test("Hôm nay → sửa rồi duyệt, trả lại, đổi mức tự chủ, ho
 
 test("các màn bàn làm việc không tràn ngang", async ({ page }) => {
   await login(page);
-  for (const path of ["/desk", "/desk/duyet", "/desk/tu-chu", "/desk/tu-chu/chi-phi-ai", "/desk/nhat-ky-ai", "/desk/bao-cao", "/desk/so-sach", "/desk/cai-dat", "/desk/cai-dat/cua-hang", "/desk/cai-dat/sao-luu"]) {
+  for (const path of ["/desk", "/desk/duyet", "/desk/tro-giup-ai", "/desk/tro-giup-ai/chi-phi", "/desk/tro-giup-ai/nhat-ky", "/desk/so-sach/bao-cao", "/desk/so-sach", "/desk/cai-dat", "/desk/cai-dat/cua-hang", "/desk/cai-dat/sao-luu"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");

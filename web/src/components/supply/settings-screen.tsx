@@ -11,7 +11,7 @@ export function CostSettingsScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Tham số giá vốn"
-        backHref="/desk/nguon-cung?tab=gia-von"
+        backHref="/desk/nhap-hang?tab=gia-von"
       />
       {isPending ? (
         <SkeletonList rows={3} />

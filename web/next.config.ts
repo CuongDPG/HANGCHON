@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
       // Kênh bán (29/11): website + mạng xã hội + sàn chung một trang; lời website, tài khoản nhận tiền, phí giao rời Cài đặt → Cửa hàng.
       { source: "/desk/noi-dung/mang-xa-hoi", destination: "/desk/noi-dung/kenh-ban", permanent: true },
       { source: "/desk/don-hang/van-hanh", has: [{ type: "query", key: "tab", value: "mau-tin" }], destination: "/desk/don-hang/mau-tin", permanent: true },
+      // Điều hướng kiểu «Tiện ích» (29/11): Nguồn cung đổi tên Nhập hàng; Báo cáo thành tab của Sổ sách;
+      // Mức tự chủ, Nhật ký AI, Cài đặt → AI gom vào Trợ giúp AI. Query (?tab=, ?id=…) giữ nguyên.
+      { source: "/desk/nguon-cung", destination: "/desk/nhap-hang", permanent: true },
+      { source: "/desk/nguon-cung/:path*", destination: "/desk/nhap-hang/:path*", permanent: true },
+      { source: "/desk/bao-cao", destination: "/desk/so-sach/bao-cao", permanent: true },
+      { source: "/desk/tu-chu", destination: "/desk/tro-giup-ai", permanent: true },
+      { source: "/desk/tu-chu/chi-phi-ai", destination: "/desk/tro-giup-ai/chi-phi", permanent: true },
+      { source: "/desk/nhat-ky-ai", destination: "/desk/tro-giup-ai/nhat-ky", permanent: true },
+      { source: "/desk/cai-dat/ai", destination: "/desk/tro-giup-ai/nha-cung-cap", permanent: true },
     ];
   },
   async rewrites() {
