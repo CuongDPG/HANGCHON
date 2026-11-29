@@ -42,7 +42,15 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` },
+      // Kết nối Claude (MCP + OAuth, docs/mcp.md): siêu dữ liệu OAuth phải nằm ở gốc tên miền, không dưới /api,
+      // nên web chuyển tiếp sang API (đường tunnel Cloudflare chỉ đưa /api/* thẳng tới API).
+      ...["oauth-protected-resource", "oauth-authorization-server"].flatMap((doc) => [
+        { source: `/.well-known/${doc}`, destination: `${API_ORIGIN}/.well-known/${doc}` },
+        { source: `/.well-known/${doc}/:path*`, destination: `${API_ORIGIN}/.well-known/${doc}/:path*` },
+      ]),
+    ];
   },
   turbopack: {
     rules: {

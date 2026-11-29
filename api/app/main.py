@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -96,7 +96,11 @@ async def _bootstrap_owner() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await _bootstrap_owner()
-    yield
+    async with AsyncExitStack() as stack:
+        for module in discover_modules():  # router.py có `lifespan()` (vd máy chủ MCP) thì chạy suốt đời ứng dụng
+            if (fn := getattr(module.parts.get("router"), "lifespan", None)) is not None:
+                await stack.enter_async_context(fn())
+        yield
     await close_pool()
 
 

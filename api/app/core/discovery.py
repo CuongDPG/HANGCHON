@@ -7,7 +7,8 @@ Mỗi thư mục con là một module. Các tệp sau được nạp tự độn
     events.py    người nghe sự kiện từ module khác (app.core.events)
     ai_tasks.py  khai báo tác vụ AI và hàm giả (app.ai)
     jobs.py      việc nền / lịch (app.core.jobs)
-    router.py    biến `router` (APIRouter) hoặc `routers` (list[APIRouter])
+    router.py    biến `router` (APIRouter) hoặc `routers` (list[APIRouter]); tuỳ chọn `lifespan()` (async context
+                 manager chạy suốt đời ứng dụng, vd máy chủ MCP của connector)
 
 Thêm module = thêm thư mục; không sửa tệp dùng chung.
 """

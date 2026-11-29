@@ -180,3 +180,11 @@ ghi trực tiếp — **thống nhất: chỉ module selection ghi `candidates.s
 | `invoices` | Hoá đơn điện tử (k5): `reference` (duy nhất, chống phát hành trùng), `provider`, `series`, `number`, `lookup_code`, người mua, `lines`, `total_vnd`, `pdf/xml_storage_key`, `replaces_id`. Vòng đời: `draft` → `issuing` → `issued` / `failed`; `cancelled`, `replaced`. |
 | `weekly_reports` | Báo cáo tuần (i5), một dòng mỗi tuần (`week_start` Thứ Hai, duy nhất): doanh thu, giá vốn, lãi gộp, chi phí, số đơn, khách quay lại, chi phí AI, `product_margins`, `top_posts`, `summary`, `highlights`. `status`: `generating` → `ready` / `failed`. |
 | `backups` | Sao lưu (k4): `kind` (`database`/`storage`/`full`), `trigger` (`schedule`/`manual`), `storage_key` (`private/backups/...`), `size_bytes`, `checksum`. `status`: `running` → `succeeded` / `failed`. |
+
+## connector — kết nối Claude qua MCP ([mcp.md](mcp.md))
+
+| Bảng | Mục đích · cột chính · vòng đời |
+|---|---|
+| `oauth_clients` | Ứng dụng tự đăng ký (RFC 7591): `client_id` (duy nhất, `hc-…`), `client_name`, `redirect_uris` (chỉ redirect của Claude + loopback), `meta`. Client công khai, không khoá bí mật. |
+| `oauth_grants` | Một lần bấm «Cho phép»: `client_pk`, `user_id` (công cụ chạy với quyền người này), `scope`, `password_stamp` (đổi mật khẩu = hết quyền), `connected_at` (đổi mã lần đầu; chỉ dòng có giá trị mới hiện ở *Ứng dụng đã kết nối*), `last_used_at`, `revoked_at`. |
+| `oauth_tokens` | Mã cấp quyền / access / refresh của một lần cấp quyền: `kind` (`code`/`access`/`refresh`), `token_hash` (SHA-256, duy nhất — không lưu khoá thật), `expires_at`, `used_at` (mã đã đổi, refresh đã xoay), `revoked_at`, `data` (mã: `redirect_uri`, `code_challenge`, `client_id`). |

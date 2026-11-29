@@ -38,7 +38,9 @@ Web gọi API qua rewrite `/api/*` → `http://localhost:8010/api/*` (cùng orig
 - **Module theo nghiệp vụ**, tự khám phá: `api/app/modules/<ten>/{models.py,schemas.py,service.py,router.py,ai_tasks.py,jobs.py}`.
   `app/main.py` tự nạp mọi `router` và mọi `models`; **không sửa file dùng chung để đăng ký module**.
 - Đường dẫn: `/api/store/**` công khai (khách) · `/api/desk/**` cần đăng nhập (`owner` hoặc `helper`) ·
-  `/api/hooks/**` webhook từ bên ngoài (xác thực chữ ký) · `/api/health`.
+  `/api/hooks/**` webhook từ bên ngoài (xác thực chữ ký) · `/api/health` ·
+  `/api/mcp` + `/api/oauth/**` máy chủ MCP cho Claude và máy chủ cấp quyền OAuth (`/.well-known/oauth-*` do web chuyển tiếp
+  sang API), xem [mcp.md](mcp.md).
 - Trả về Pydantic trần: 200 GET/PATCH · 201 POST · 204 DELETE · danh sách dùng `Paginated[T]`.
   Khai báo đường dẫn cụ thể trước `/{id}`. Enum column luôn có `values_callable` (lưu giá trị chữ thường).
 - Khoá chính UUID. Tiền là **số nguyên VND** (`*_vnd`); ngoại tệ lưu `amount` + `currency` + `fx_rate`.
@@ -135,6 +137,7 @@ thứ tự **Cài đặt > env**; driver đọc `channel_config.value(kênh, ô)
 | `inbox` | h1–h3, g6 | `channel_accounts`, `threads`, `messages`, `reply_drafts` |
 | `crm` | h4–h8 | `customer_notes`, `customer_tags`, `broadcasts`, `reorder_reminders`, `referrals`, `tester_invites`, `tester_profiles`, `cotrial_offers` |
 | `finance` | i5, k1, k4, k5 | `ledger_entries`, `expenses`, `invoices`, `weekly_reports`, `backups` |
+| `connector` | kết nối Claude qua MCP ([mcp.md](mcp.md)) | `oauth_clients`, `oauth_grants`, `oauth_tokens` |
 
 Quan hệ xương sống: `sourcing_brief → candidate → assessment → (trial_notes, selection_decision) → product →
 drop_item → order_item → order → payment/shipment`; `candidate → cost_sheet → price_proposal`;

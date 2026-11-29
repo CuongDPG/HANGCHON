@@ -33,6 +33,7 @@ Rà soát ngày 25/11/2026 (nhánh `feat/security-hardening`). Test giữ từng
 | Khoá tài khoản kênh (Meta, Threads, TikTok, Zalo OA, Shopee, TikTok Shop) chị nhập ở *Nội dung → Cài đặt → Kênh bán*: cùng mã hoá Fernet; API chỉ trả 4 ký tự cuối; chỉ owner; lưu vết `control.channel_account_*` chỉ ghi tên ô; lời lỗi của nền tảng được lọc khoá; `httpx` không ghi log URL (Graph/Shopee để `access_token` trong query); OAuth dùng `state` ngẫu nhiên một lần, 15 phút | `app/integrations/channel_config.py`, `channel_oauth.py`, `control/channels.py`, `tests/control/test_channel_accounts.py` |
 | AI: dữ liệu ngoài bọc `<du_lieu>`; mọi hành động khách nhìn thấy mặc định `ask`, đổi trả/hoàn tiền/đặt hàng NCC `locked_ask`; việc `auto` mặc định đều là việc nội bộ | `app/ai`, `modules/*/actions.py` |
 | Web: React chặn URL `javascript:`; JSON-LD thoát `<`; `next` sau đăng nhập chỉ nhận `/desk...`; header `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS | `web/src/components/store/json-ld.tsx`, `desk/dang-nhap/login-form.tsx`, `web/src/lib/security-headers.ts` |
+| Kết nối Claude (MCP, [mcp.md](mcp.md)): OAuth 2.1 + PKCE S256 bắt buộc, đăng ký động chỉ nhận redirect của Claude (claude.ai / claude.com) và loopback; mã một lần 5 phút (dùng lại → thu hồi cả lần cấp quyền); access token 1 giờ, refresh 30 ngày xoay mỗi lần; CSDL chỉ giữ SHA-256; gắn dấu mật khẩu (đổi mật khẩu / khoá tài khoản = hết quyền); công cụ gọi API bàn làm việc bằng phiên của chính người cấp quyền (helper bị chặn như trên desk); không có công cụ đăng bài / hoàn tiền / xoá / đổi khoá; mỗi lần gọi ghi `audit_log` `mcp.tool_call`; giới hạn 120 lần / phút mỗi lần cấp quyền | `app/modules/connector/`, `tests/connector/test_connector.py` |
 | Container chạy bằng user thường (`app`, `node`); Postgres/Redis không mở cổng ra máy chủ | `api/Dockerfile`, `web/Dockerfile`, `docker-compose.prod.yml` |
 
 ## 3. Phải làm trước khi mở bán thật
@@ -58,4 +59,10 @@ Rà soát ngày 25/11/2026 (nhánh `feat/security-hardening`). Test giữ từng
   chiếm máy chủ. Khoá đã giải mã nằm trong bộ nhớ tiến trình API/worker (cache ≤ 5 giây cấu hình, client SDK theo khoá).
 - «Kiểm tra kết nối» là chỗ duy nhất gọi AI theo yêu cầu của người dùng với khoá chưa lưu; chỉ owner bấm được, mỗi lần gọi
   hai lượt rất ngắn và tính vào trần tháng.
+- **Kết nối Claude (MCP)**: ai cầm được access token (1 giờ) hoặc refresh token (30 ngày) thì đọc được bàn làm việc như
+  người đã cấp quyền (gồm tên, SĐT khách) và giao các lệnh an toàn. Khoá nằm ở phía Anthropic; chị thu hồi ở *Cài đặt →
+  Tài khoản* hoặc đổi mật khẩu. Refresh token cũ bị dùng lại chỉ bị từ chối (không thu hồi cả lần cấp quyền, để Claude
+  làm mới trùng lượt không làm rớt kết nối). Đăng ký động không cần đăng nhập (giới hạn 20 / giờ mỗi IP): bảng
+  `oauth_clients` có thể có dòng rác, chưa có việc dọn. Redirect loopback cho Claude Code: tiến trình bất kỳ trên máy
+  chị đều nghe được cổng loopback — trang cấp quyền cảnh báo riêng trường hợp này.
 - Lịch sử git có email công việc thật của người commit (metadata commit) — không xoá được nếu không viết lại lịch sử.

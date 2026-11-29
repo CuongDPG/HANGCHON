@@ -38,6 +38,7 @@ import { useThemePreference } from "@/lib/use-theme";
 import { useMutation } from "@tanstack/react-query";
 import { ORDER_SETTINGS_AREA, type SettingsArea } from "@/lib/desk-sections";
 import { UtilitiesList } from "@/components/desk/utilities-list";
+import { ConnectedAppsSection } from "@/components/connector/connected-apps";
 import { MAX_NAV_PINS } from "@/lib/desk-nav";
 import { SettingsHeader } from "./settings-nav";
 
@@ -336,6 +337,7 @@ export function AccountScreen() {
           Đổi mật khẩu
         </Button>
       </form>
+      <ConnectedAppsSection />
       <ThemeSection />
       <section className="flex flex-col gap-3" aria-label="Tiện ích hay dùng">
         <SectionLabel>Tiện ích hay dùng</SectionLabel>
