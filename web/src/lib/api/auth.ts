@@ -85,28 +85,32 @@ export function useLogout() {
 /* ---------- tiện ích ghim lên thanh dưới (riêng từng người, lưu ở máy chủ) ---------- */
 
 const navPinsKey = ["auth", "nav-pins"] as const;
-type NavPins = { pins: string[] | null };
+/** `pins`: tiện ích ghim (`null` = chưa ghim bao giờ → mặc định); `order`: thứ tự các khu (`null` = mặc định). */
+export type NavPrefs = { pins: string[] | null; order: string[] | null };
 
-/** Khoá các tiện ích chị đã ghim; `null` = chưa ghim bao giờ (dùng mặc định), `undefined` = đang tải. */
-export function useNavPins(enabled = true) {
+/** Cách bày điều hướng của người đang đăng nhập; `undefined` = đang tải. */
+export function useNavPrefs(enabled = true) {
   return useQuery({
     queryKey: navPinsKey,
-    queryFn: () => api.get<NavPins>("/api/desk/auth/me/nav-pins"),
+    queryFn: () => api.get<NavPrefs>("/api/desk/auth/me/nav-pins"),
     enabled,
     staleTime: 5 * 60_000,
     meta: { silentError: true },
-  }).data?.pins;
+  }).data;
 }
 
-export function useSaveNavPins() {
+/** Lưu ghim và/hoặc thứ tự (`order: []` = về mặc định). Đổi ngay trên giao diện, lỗi thì trả lại như cũ. */
+export function useSaveNavPrefs() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (pins: string[]) => api.patch<NavPins>("/api/desk/auth/me/nav-pins", { pins }),
-    // đổi ngay trên thanh dưới, lỗi thì trả lại như cũ
-    onMutate: async (pins) => {
+    mutationFn: (patch: { pins?: string[]; order?: string[] }) => api.patch<NavPrefs>("/api/desk/auth/me/nav-pins", patch),
+    onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: navPinsKey });
-      const prev = qc.getQueryData<NavPins>(navPinsKey);
-      qc.setQueryData<NavPins>(navPinsKey, { pins });
+      const prev = qc.getQueryData<NavPrefs>(navPinsKey);
+      qc.setQueryData<NavPrefs>(navPinsKey, {
+        pins: patch.pins ?? prev?.pins ?? null,
+        order: patch.order ? (patch.order.length ? patch.order : null) : (prev?.order ?? null),
+      });
       return { prev };
     },
     onError: (_e, _v, ctx) => qc.setQueryData(navPinsKey, ctx?.prev),

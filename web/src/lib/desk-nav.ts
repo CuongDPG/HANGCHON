@@ -133,10 +133,31 @@ export const MAX_NAV_PINS = 4;
 export const DEFAULT_NAV_PINS: readonly string[] = ["reminders", "sourcing", "selection", "content"];
 export const UTILITIES_HREF = "/desk/tien-ich";
 
-/** Khoá đã ghim → mục điều hướng theo thứ tự công việc (bỏ khoá lạ, tối đa 4); chưa ghim bao giờ (`null`) → mặc định. */
-export function pinnedNav(pins: readonly string[] | null | undefined): DeskNavItem[] {
+/** Khu chị xếp được thứ tự (Cài đặt luôn cuối, nhóm «Quản trị»). */
+export const ORDERABLE_NAV = DESK_NAV.filter((i) => !i.admin);
+
+/**
+ * Mọi khu theo thứ tự chị xếp: khoá lạ bị bỏ, khu chưa có trong thứ tự (khu mới) nối vào sau theo thứ tự mặc định,
+ * mục «Quản trị» (Cài đặt) luôn cuối. `null`/rỗng → thứ tự công việc mặc định.
+ */
+export function orderedNav(order: readonly string[] | null | undefined): DeskNavItem[] {
+  if (!order?.length) return DESK_NAV;
+  const rank = new Map(order.map((k, i) => [k, i]));
+  const sorted = [...ORDERABLE_NAV].sort(
+    (a, b) => (rank.get(a.key) ?? order.length + ORDERABLE_NAV.indexOf(a)) - (rank.get(b.key) ?? order.length + ORDERABLE_NAV.indexOf(b)),
+  );
+  return [...sorted, ...DESK_NAV.filter((i) => i.admin)];
+}
+
+/** Thứ tự đang dùng có khác mặc định không. */
+export function isDefaultOrder(order: readonly string[] | null | undefined): boolean {
+  return orderedNav(order).every((item, i) => item === DESK_NAV[i]);
+}
+
+/** Khoá đã ghim → mục điều hướng theo thứ tự chị xếp (bỏ khoá lạ, tối đa 4); chưa ghim bao giờ (`null`) → mặc định. */
+export function pinnedNav(pins: readonly string[] | null | undefined, order?: readonly string[] | null): DeskNavItem[] {
   const keys = new Set(pins ?? DEFAULT_NAV_PINS);
-  return DESK_NAV.filter((i) => keys.has(i.key)).slice(0, MAX_NAV_PINS);
+  return orderedNav(order).filter((i) => keys.has(i.key)).slice(0, MAX_NAV_PINS);
 }
 
 /** Trang ngoài khung (không cần đăng nhập / không có điều hướng). */

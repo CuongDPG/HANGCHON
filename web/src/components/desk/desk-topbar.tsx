@@ -8,15 +8,14 @@ import { CountPill, Menu, MENU_ITEM, MenuLink } from "@/components/ui/menu";
 import { useLogout, type SessionUser } from "@/lib/api/auth";
 import { usePendingCount } from "@/lib/api/control";
 import { cn } from "@/lib/cn";
-import { DESK_NAV, DESK_PUBLIC_ROUTES, type DeskNavItem } from "@/lib/desk-nav";
+import { DESK_NAV, DESK_PUBLIC_ROUTES, orderedNav, type DeskNavItem } from "@/lib/desk-nav";
 
 /**
  * Hàng menu trên cùng của bàn làm việc (máy tính, ≥ md). Điện thoại dùng thanh dưới + trang «Tiện ích» (desk-shell).
- * Logo bên trái; mọi khu của desk-nav (theo thứ tự công việc) + ảnh đại diện là MỘT cụm canh phải.
+ * Logo bên trái; mọi khu của desk-nav (theo thứ tự chị xếp, mặc định thứ tự công việc) + ảnh đại diện là MỘT cụm canh phải.
  * Hàng hẹp không đủ chỗ thì các mục cuối tự dồn vào menu «⋯» (đo bề rộng thật, không xuống dòng, không cuộn ngang).
  * Menu tài khoản (ảnh đại diện): tên/email, Cài đặt, Bộ giao diện, Đăng xuất. Sáng/tối đổi ở Cài đặt → Tài khoản.
  */
-const TOP_NAV = DESK_NAV;
 const PENDING_KEY = "reminders"; // số việc chờ duyệt hiện cạnh «Nhắc việc»
 
 /** Lề ngang của hàng menu = lề của nội dung (MAIN_CLASS) để logo thẳng mép nội dung. */
@@ -25,11 +24,23 @@ export const DESK_FRAME = "w-full md:px-6"; // bàn làm việc ưu tiên máy t
 const ITEM = "relative flex h-header shrink-0 items-center gap-1.5 px-2.5 text-[14.5px] whitespace-nowrap transition-colors";
 const ACTIVE_MARK = "after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:bg-accent";
 
-export function DeskTopBar({ activeKey, user, ready }: { activeKey?: string; user?: SessionUser | null; ready: boolean }) {
+export function DeskTopBar({
+  activeKey,
+  user,
+  ready,
+  order,
+}: {
+  activeKey?: string;
+  user?: SessionUser | null;
+  ready: boolean;
+  order?: string[] | null;
+}) {
   const pending = usePendingCount(ready);
+  const TOP_NAV = orderedNav(order);
+  const orderKey = TOP_NAV.map((i) => i.key).join(",");
 
   // số mục hiện thẳng; còn lại dồn vào «⋯». Máy chủ dựng đủ cả (khung cắt phần thừa tới khi đo xong).
-  const [fit, setFit] = useState(TOP_NAV.length);
+  const [fit, setFit] = useState(DESK_NAV.length);
   const navRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -55,7 +66,7 @@ export function DeskTopBar({ activeKey, user, ready }: { activeKey?: string; use
     ro.observe(nav);
     ro.observe(measure);
     return () => ro.disconnect();
-  }, []);
+  }, [orderKey]); // đổi thứ tự → đo lại (bề rộng từng mục đổi chỗ)
 
   const shown = TOP_NAV.slice(0, fit);
   const overflow = TOP_NAV.slice(fit);

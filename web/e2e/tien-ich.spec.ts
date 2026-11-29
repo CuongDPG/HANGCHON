@@ -32,14 +32,14 @@ test("thanh dưới: 4 tiện ích ghim + «Tiện ích»; ghim/bỏ ghim tối 
   await page.goto("/desk/so-sach");
   await expect(bar(page).getByRole("link", { name: "Tiện ích" })).toHaveAttribute("aria-current", "page");
 
+  const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/desk/auth/me/nav-pins") && r.request().method() === "PATCH" && r.ok());
   await bar(page).getByRole("link", { name: "Tiện ích" }).click();
   await expect(page).toHaveURL(/\/desk\/tien-ich$/);
   await expect(page.getByRole("heading", { level: 1, name: "Tiện ích" })).toBeVisible();
-  const list = page.getByRole("main").getByTestId("utilities-list");
-  await expect(list.getByRole("link")).toHaveText([
+  await expect(page.getByRole("main").getByTestId("utilities-list").getByRole("link")).toHaveText([
     "Nhắc việc", "Săn hàng", "Bàn chọn", "Nhập hàng", "Sản phẩm", "Nội dung", "Đơn hàng", "Khách", "Sổ sách", "Trợ giúp AI", "Cài đặt",
   ]);
-  await expect(list.getByRole("region", { name: "Quản trị" }).getByRole("link")).toHaveText(["Cài đặt"]);
+  await expect(page.getByRole("main").getByTestId("utilities-list").getByRole("region", { name: "Quản trị" }).getByRole("link")).toHaveText(["Cài đặt"]);
 
   // đã đủ 4 → ghim thêm bị từ chối, thanh dưới không đổi
   await star(page, "Sổ sách", false).click();
@@ -47,7 +47,6 @@ test("thanh dưới: 4 tiện ích ghim + «Tiện ích»; ghim/bỏ ghim tối 
   await expect(star(page, "Sổ sách", false)).toHaveAttribute("aria-pressed", "false");
 
   // bỏ ghim Săn hàng, ghim Sổ sách → thanh dưới theo thứ tự công việc
-  const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/desk/auth/me/nav-pins") && r.request().method() === "PATCH" && r.ok());
   let done = saved();
   await star(page, "Săn hàng", true).click();
   await done;
@@ -62,13 +61,64 @@ test("thanh dưới: 4 tiện ích ghim + «Tiện ích»; ghim/bỏ ghim tối 
   await page.goto("/desk/cai-dat/tai-khoan");
   await expect(star(page, "Sổ sách", true)).toHaveAttribute("aria-pressed", "true");
   await expect(star(page, "Săn hàng", false)).toHaveAttribute("aria-pressed", "false");
-  expect(await (await page.request.get("/api/desk/auth/me/nav-pins")).json()).toEqual({ pins: ["reminders", "selection", "content", "books"] });
+  expect(await (await page.request.get("/api/desk/auth/me/nav-pins")).json()).toEqual({ pins: ["reminders", "selection", "content", "books"], order: null });
+
+  // xếp thứ tự (trang Tiện ích): Sổ sách lên đầu → thanh dưới theo thứ tự mới; tải lại vẫn giữ; về mặc định
+  await page.goto("/desk/tien-ich");
+  const list = page.getByRole("main").getByTestId("utilities-list");
+  await list.getByRole("button", { name: "Sắp xếp" }).click();
+  await expect(list.getByRole("button", { name: "Về thứ tự mặc định" })).toBeDisabled();
+  for (let i = 0; i < 8; i++) {
+    const done = saved();
+    await list.getByRole("button", { name: "Đưa «Sổ sách» lên" }).click();
+    await done;
+  }
+  await expect(list.getByRole("button", { name: "Đưa «Sổ sách» lên" })).toBeDisabled();
+  await expect(list.getByRole("link").first()).toHaveText("Sổ sách");
+  await expect(list.getByRole("button", { name: /Đưa «Cài đặt»/ })).toHaveCount(0); // Cài đặt luôn cuối
+  await expect(bar(page).getByRole("link")).toHaveText(["Sổ sách", "Nhắc việc", "Bàn chọn", "Nội dung", "Tiện ích"]);
+  await page.reload();
+  await expect(bar(page).getByRole("link")).toHaveText(["Sổ sách", "Nhắc việc", "Bàn chọn", "Nội dung", "Tiện ích"]);
+  await expect(list.getByRole("link").first()).toHaveText("Sổ sách");
+  await list.getByRole("button", { name: "Sắp xếp" }).click();
+  const reset = saved();
+  await list.getByRole("button", { name: "Về thứ tự mặc định" }).click();
+  await reset;
+  await expect(bar(page).getByRole("link")).toHaveText(["Nhắc việc", "Bàn chọn", "Nội dung", "Sổ sách", "Tiện ích"]);
+  expect(((await (await page.request.get("/api/desk/auth/me/nav-pins")).json()) as { order: unknown }).order).toBeNull();
 
   // của riêng người này: chị vẫn theo ghim của chị
   await page.context().clearCookies();
   expect((await page.request.post("/api/desk/auth/login", { data: OWNER })).ok()).toBe(true);
   const ownerPins = (await (await page.request.get("/api/desk/auth/me/nav-pins")).json()) as { pins: string[] | null };
   expect(ownerPins.pins ?? []).not.toContain("books");
+});
+
+test("máy tính: menu trên theo thứ tự chị xếp ở Cài đặt → Tài khoản, «⋯» cũng theo", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "menu trên chỉ có trên máy tính; ghi dữ liệu nên chạy một lần");
+  expect((await page.request.post("/api/desk/auth/login", { data: OWNER })).ok()).toBe(true);
+  const email = `phu-xep-${Date.now()}@hangchon.local`;
+  const password = "matkhau-phu-e2e-123";
+  expect((await page.request.post("/api/desk/users", { data: { email, name: "Phụ xếp e2e", password, role: "helper" } })).status()).toBe(201);
+  await page.context().clearCookies();
+  expect((await page.request.post("/api/desk/auth/login", { data: { email, password } })).ok()).toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/desk/cai-dat/tai-khoan");
+  const top = page.getByRole("banner").getByRole("navigation", { name: "Điều hướng" });
+  const list = page.getByRole("main").getByTestId("utilities-list");
+  await list.getByRole("button", { name: "Sắp xếp" }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/desk/auth/me/nav-pins") && r.request().method() === "PATCH" && r.ok());
+  await list.getByRole("button", { name: "Đưa «Nhắc việc» xuống" }).click();
+  await saved;
+  await expect(top.getByRole("link").nth(0)).toHaveText(/^Săn hàng/);
+  await expect(top.getByRole("link").nth(1)).toHaveText(/^Nhắc việc/);
+  await page.reload();
+  await expect(top.getByRole("link").nth(0)).toHaveText(/^Săn hàng/);
+  // hẹp lại: mục cuối dồn vào «⋯», vẫn theo thứ tự (Cài đặt cuối menu)
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await top.getByRole("button", { name: /^Tiện ích khác/ }).click();
+  await expect(page.getByRole("menu", { name: /^Tiện ích khác/ }).getByRole("menuitem").last()).toHaveText("Cài đặt");
 });
 
 test("link cũ chuyển sang chỗ mới, giữ query", async ({ page }) => {

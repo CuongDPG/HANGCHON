@@ -99,16 +99,37 @@ async def test_ensure_owner_is_idempotent() -> None:
 
 async def test_nav_pins_per_user(owner_client: httpx.AsyncClient, helper_client: httpx.AsyncClient) -> None:
     url = "/api/desk/auth/me/nav-pins"
-    assert (await owner_client.get(url)).json() == {"pins": None}  # chưa ghim → web dùng mặc định
+    assert (await owner_client.get(url)).json() == {"pins": None, "order": None}  # chưa ghim → web dùng mặc định
     r = await owner_client.patch(url, json={"pins": ["today", "orders", "books"]})
-    assert r.status_code == 200 and r.json() == {"pins": ["today", "orders", "books"]}
-    assert (await owner_client.get(url)).json() == {"pins": ["today", "orders", "books"]}
-    assert (await helper_client.get(url)).json() == {"pins": None}  # riêng từng người
+    assert r.status_code == 200 and r.json() == {"pins": ["today", "orders", "books"], "order": None}
+    assert (await owner_client.get(url)).json() == {"pins": ["today", "orders", "books"], "order": None}
+    assert (await helper_client.get(url)).json() == {"pins": None, "order": None}  # riêng từng người
     assert (await owner_client.patch(url, json={"pins": ["a", "b", "c", "d", "e"]})).status_code == 422
     assert (await owner_client.patch(url, json={"pins": ["a", "a"]})).status_code == 400
     assert (await owner_client.patch(url, json={"pins": ["Không hợp lệ"]})).status_code == 422
     # không lộ trong danh sách cài đặt chung, không sửa được qua đó
     keys = [s["key"] for s in (await owner_client.get("/api/desk/control/settings")).json()]
     assert not any(k.startswith("nav_pins.") for k in keys)
-    assert (await owner_client.patch(url, json={"pins": []})).json() == {"pins": []}  # bỏ hết ghim ≠ chưa ghim
-    assert (await owner_client.get(url)).json() == {"pins": []}
+    assert (await owner_client.patch(url, json={"pins": []})).json() == {
+        "pins": [],
+        "order": None,
+    }  # bỏ hết ghim ≠ chưa ghim
+    assert (await owner_client.get(url)).json() == {"pins": [], "order": None}
+
+
+async def test_nav_order_per_user(owner_client: httpx.AsyncClient, helper_client: httpx.AsyncClient) -> None:
+    url = "/api/desk/auth/me/nav-pins"
+    await owner_client.patch(url, json={"pins": ["books"]})
+    r = await owner_client.patch(url, json={"order": ["books", "reminders", "sourcing"]})
+    assert r.status_code == 200 and r.json() == {
+        "pins": ["books"],
+        "order": ["books", "reminders", "sourcing"],
+    }  # ghim giữ nguyên
+    assert (await owner_client.get(url)).json()["order"] == ["books", "reminders", "sourcing"]
+    assert (await helper_client.get(url)).json() == {"pins": None, "order": None}  # riêng từng người
+    assert (await owner_client.patch(url, json={"order": ["a", "a"]})).status_code == 400
+    assert (await owner_client.patch(url, json={"order": ["Sai khoá"]})).status_code == 422
+    keys = [s["key"] for s in (await owner_client.get("/api/desk/control/settings")).json()]
+    assert not any(k.startswith("nav_order.") for k in keys)
+    # rỗng = về thứ tự mặc định
+    assert (await owner_client.patch(url, json={"order": []})).json() == {"pins": ["books"], "order": None}

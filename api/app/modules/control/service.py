@@ -589,7 +589,7 @@ async def list_settings(db: AsyncSession) -> list[dict[str, Any]]:
     rows = {
         r.key: r
         for r in (await db.execute(select(AppSetting))).scalars()
-        if not r.key.startswith((CHANNEL_PREFIX, SOURCE_PREFIX, PROFILE_PREFIX, NAV_PINS_PREFIX))
+        if not r.key.startswith((CHANNEL_PREFIX, SOURCE_PREFIX, PROFILE_PREFIX, NAV_PINS_PREFIX, NAV_ORDER_PREFIX))
     }
     keys = sorted(set(SETTINGS) | set(rows))
     out = []
@@ -610,28 +610,44 @@ async def list_settings(db: AsyncSession) -> list[dict[str, Any]]:
     return out
 
 
-# Tiện ích ghim lên thanh dưới desk — riêng từng người, một dòng `app_settings` khoá `nav_pins.<user_id>` (không lên
-# danh sách cài đặt chung, không ghi lưu vết: chỉ là cách bày giao diện).
+# Cách bày điều hướng desk — riêng từng người, dòng `app_settings` khoá `nav_pins.<user_id>` (tiện ích ghim lên thanh
+# dưới) và `nav_order.<user_id>` (thứ tự các khu). Không lên danh sách cài đặt chung, không ghi lưu vết: chỉ là cách bày giao diện.
 NAV_PINS_PREFIX = "nav_pins."
+NAV_ORDER_PREFIX = "nav_order."
 
 
-async def get_nav_pins(db: AsyncSession, user: User) -> list[str] | None:
-    row = await db.get(AppSetting, f"{NAV_PINS_PREFIX}{user.id}")
-    return list(row.value) if row is not None else None
+async def get_nav_prefs(db: AsyncSession, user: User) -> dict[str, list[str] | None]:
+    out: dict[str, list[str] | None] = {}
+    for name, prefix in (("pins", NAV_PINS_PREFIX), ("order", NAV_ORDER_PREFIX)):
+        row = await db.get(AppSetting, f"{prefix}{user.id}")
+        out[name] = list(row.value) if row is not None else None
+    return out
 
 
-async def set_nav_pins(db: AsyncSession, user: User, pins: list[str]) -> list[str]:
-    """Lưu nguyên danh sách (rỗng = không ghim mục nào, khác với chưa từng ghim)."""
-    key = f"{NAV_PINS_PREFIX}{user.id}"
+async def _put_pref(db: AsyncSession, user: User, key: str, value: list[str] | None) -> None:
     row = await db.get(AppSetting, key)
+    if value is None:
+        if row is not None:
+            await db.delete(row)
+        return
     if row is None:
-        row = AppSetting(key=key, value=pins)
+        row = AppSetting(key=key, value=value)
         db.add(row)
-    row.value = pins
+    row.value = value
     row.updated_at = now_utc()
     row.updated_by_id = user.id
+
+
+async def set_nav_prefs(
+    db: AsyncSession, user: User, pins: list[str] | None, order: list[str] | None
+) -> dict[str, list[str] | None]:
+    """`pins` lưu nguyên (rỗng = không ghim mục nào, khác chưa từng ghim); `order` rỗng = xoá (về mặc định); None = giữ."""
+    if pins is not None:
+        await _put_pref(db, user, f"{NAV_PINS_PREFIX}{user.id}", pins)
+    if order is not None:
+        await _put_pref(db, user, f"{NAV_ORDER_PREFIX}{user.id}", order or None)
     await db.flush()
-    return pins
+    return await get_nav_prefs(db, user)
 
 
 # ---- chi phí AI --------------------------------------------------------------------------------------------------

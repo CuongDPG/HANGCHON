@@ -68,13 +68,20 @@ NavKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
 
 class NavPinsIn(BaseModel):
-    """Tiện ích ghim lên thanh dưới (điện thoại): khoá mục điều hướng desk, tối đa 4 (rỗng = không ghim mục nào)."""
+    """Cách bày điều hướng desk của một người; trường bỏ trống = giữ nguyên.
 
-    pins: list[NavKey] = Field(max_length=4)
+    `pins`: tiện ích ghim lên thanh dưới (điện thoại), tối đa 4 (rỗng = không ghim mục nào).
+    `order`: thứ tự hiển thị các khu (thanh dưới, trang Tiện ích, menu trên); rỗng = về thứ tự mặc định.
+    Khoá lạ/thiếu do web tự xử lý (bỏ khoá không còn, nối khu mới vào cuối theo thứ tự mặc định).
+    """
+
+    pins: list[NavKey] | None = Field(default=None, max_length=4)
+    order: list[NavKey] | None = Field(default=None, max_length=40)
 
 
 class NavPinsOut(BaseModel):
     pins: list[str] | None  # None = chưa ghim → web dùng mặc định
+    order: list[str] | None = None  # None = thứ tự mặc định
 
 
 # ---- hàng chờ / nhật ký ------------------------------------------------------------------------------------------

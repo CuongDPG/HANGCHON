@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_NAV_PINS, DESK_NAV, findDeskNav, pinnedNav } from "./desk-nav";
+import { DEFAULT_NAV_PINS, DESK_NAV, findDeskNav, isDefaultOrder, orderedNav, pinnedNav } from "./desk-nav";
 import { STORE_NAV, isStoreNavActive } from "./store-nav";
 
 describe("bản đồ route bàn làm việc", () => {
@@ -19,6 +19,17 @@ describe("bản đồ route bàn làm việc", () => {
   it("khoá và đường dẫn không trùng", () => {
     expect(new Set(DESK_NAV.map((i) => i.key)).size).toBe(DESK_NAV.length);
     expect(new Set(DESK_NAV.map((i) => i.href)).size).toBe(DESK_NAV.length);
+  });
+
+  it("thứ tự chị xếp: bỏ khoá lạ, khu thiếu nối sau theo mặc định, Cài đặt luôn cuối; thanh dưới theo thứ tự này", () => {
+    const keys = orderedNav(["books", "la", "settings", "content"]).map((i) => i.key);
+    expect(keys.slice(0, 2)).toEqual(["books", "content"]);
+    expect(keys.slice(2, 4)).toEqual(["reminders", "sourcing"]);
+    expect(keys.at(-1)).toBe("settings");
+    expect(keys.length).toBe(DESK_NAV.length);
+    expect(isDefaultOrder(null)).toBe(true);
+    expect(isDefaultOrder(["books"])).toBe(false);
+    expect(pinnedNav(null, ["content", "selection"]).map((i) => i.key)).toEqual(["content", "selection", "reminders", "sourcing"]);
   });
 
   it("khớp tiền tố dài nhất, /desk chỉ khớp đúng", () => {

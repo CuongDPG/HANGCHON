@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
-import { useNavPins, useSession } from "@/lib/api/auth";
+import { useNavPrefs, useSession } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { DESK_PUBLIC_ROUTES, UTILITIES_HREF, findDeskNav, pinnedNav } from "@/lib/desk-nav";
@@ -23,7 +23,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { user, status, error, refetch } = useSession();
   const active = findDeskNav(pathname);
-  const pins = useNavPins(status === "authenticated");
+  const prefs = useNavPrefs(status === "authenticated");
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -61,14 +61,14 @@ export function DeskShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       <CommandProvider enabled={ready}>
-        <DeskTopBar activeKey={active?.key} user={user} ready={ready} />
+        <DeskTopBar activeKey={active?.key} user={user} ready={ready} order={prefs?.order} />
         <main id="noi-dung" data-desk className={MAIN_CLASS}>
           {gate}
           <div hidden={!ready} inert={!ready}>
             {children}
           </div>
         </main>
-        <DeskTabBar activeKey={active?.key} pins={pins} />
+        <DeskTabBar activeKey={active?.key} pins={prefs?.pins} order={prefs?.order} />
       </CommandProvider>
     </div>
   );
@@ -107,11 +107,11 @@ export function DeskShellFallback() {
 }
 
 /**
- * Thanh dưới điện thoại: tối đa 4 tiện ích chị ghim (mặc định Nhắc việc, Săn hàng, Bàn chọn, Nội dung) + ô «Tiện ích»
+ * Thanh dưới điện thoại (theo thứ tự chị xếp): tối đa 4 tiện ích chị ghim (mặc định Nhắc việc, Săn hàng, Bàn chọn, Nội dung) + ô «Tiện ích»
  * mở trang mọi khu. Đang ở khu chưa ghim (hoặc trang Tiện ích) thì ô «Tiện ích» sáng.
  */
-function DeskTabBar({ activeKey, pins }: { activeKey?: string; pins?: string[] | null }) {
-  const items = pinnedNav(pins);
+function DeskTabBar({ activeKey, pins, order }: { activeKey?: string; pins?: string[] | null; order?: string[] | null }) {
+  const items = pinnedNav(pins, order);
   const utilitiesActive = !items.some((i) => i.key === activeKey);
   const cell = "relative flex h-full w-full flex-col items-center justify-center gap-1 px-0.5 text-[11px] leading-none transition-colors";
   const cells = [
