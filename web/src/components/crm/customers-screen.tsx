@@ -5,7 +5,7 @@ import { useDeferredValue, useState } from "react";
 import { Badge, Button, CardLink, Chip, EmptyState, Money, PageHeader, SkeletonList, Toolbar, ToolbarSearch } from "@/components/ui";
 import { useCustomers, type CustomerItem, type CustomerSegment } from "@/lib/api/crm";
 import { CHANNEL_LABEL } from "@/lib/api/inbox";
-import { KHACH_SECTIONS } from "@/lib/desk-sections";
+import { KHACH_SECTIONS, KHACH_SETTINGS } from "@/lib/desk-sections";
 import { useUrlParam } from "@/lib/use-url-param";
 
 const SEGMENTS: { value: CustomerSegment; label: string }[] = [
@@ -24,7 +24,7 @@ export function CustomersScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={KHACH_SECTIONS} active="book" />
+      <PageHeader sections={KHACH_SECTIONS} active="book" settings={KHACH_SETTINGS} />
       <Toolbar
         end={<ToolbarSearch aria-label="Tìm khách" placeholder="Tên, số điện thoại, ghi chú, nhãn…" value={q} onChange={(e) => setQ(e.target.value)} />}
       >

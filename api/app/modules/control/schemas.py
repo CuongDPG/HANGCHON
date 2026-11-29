@@ -465,7 +465,7 @@ class IntentOut(BaseModel):
     examples: list[str]
 
 
-# ---- tài khoản kênh (Nội dung → Cài đặt → Mạng xã hội) ----------------------------------------------------------------------
+# ---- tài khoản kênh (Nội dung → Cài đặt → Kênh bán) ----------------------------------------------------------------------
 
 
 class ChannelFieldOut(BaseModel):

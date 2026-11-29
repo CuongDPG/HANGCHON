@@ -36,7 +36,7 @@ import {
   type Broadcast,
   type GroupDigest,
 } from "@/lib/api/crm";
-import { KHACH_CARE_TABS, KHACH_SECTIONS } from "@/lib/desk-sections";
+import { KHACH_CARE_TABS, KHACH_SECTIONS, KHACH_SETTINGS } from "@/lib/desk-sections";
 
 const STATUS: Record<Broadcast["status"], { label: string; tone: "warning" | "success" | "neutral" | "danger" }> = {
   draft: { label: "Nháp", tone: "neutral" },
@@ -55,7 +55,7 @@ export function RegularsScreen() {
   const [composeOpen, setComposeOpen] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={KHACH_SECTIONS} active="care" />
+      <PageHeader sections={KHACH_SECTIONS} active="care" settings={KHACH_SETTINGS} />
       <TabLinks
         aria-label="Chăm khách"
         items={KHACH_CARE_TABS.map((t) => (t.key === "regulars" ? { ...t, count: regulars.data?.total } : t))}

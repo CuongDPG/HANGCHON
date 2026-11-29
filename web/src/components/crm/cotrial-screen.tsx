@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Badge, Card, DateTime, EmptyState, Money, PageHeader, SkeletonList, Switch, TabLinks } from "@/components/ui";
 import { useCotrialOffers, useSetExcluded, useTesterRegistry, type CotrialOffer, type RegistryTester, type TesterHistory } from "@/lib/api/crm";
-import { KHACH_SECTIONS, KHACH_TRIAL_TABS } from "@/lib/desk-sections";
+import { KHACH_SECTIONS, KHACH_SETTINGS, KHACH_TRIAL_TABS } from "@/lib/desk-sections";
 
 
 /** «Mời thử cùng» (27/11): lời mời theo món đang thử + sổ người dùng thử (đăng ký một lần ở /dung-thu). */
@@ -13,7 +13,7 @@ export function CotrialScreen() {
   const registry = useSearchParams().get("tab") === "so";
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={KHACH_SECTIONS} active="trial" />
+      <PageHeader sections={KHACH_SECTIONS} active="trial" settings={KHACH_SETTINGS} />
       <TabLinks aria-label="Dùng thử" items={KHACH_TRIAL_TABS} active={registry ? "testers-book" : "offers"} />
       {registry ? <Registry /> : <Offers />}
     </div>

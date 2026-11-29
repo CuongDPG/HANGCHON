@@ -168,6 +168,17 @@ async def test_bulk_settings(owner_client: httpx.AsyncClient, helper_client: htt
     assert (await helper_client.patch("/api/desk/control/settings", json={"values": vals})).status_code == 403
 
 
+async def test_low_stock_threshold_setting(owner_client: httpx.AsyncClient) -> None:
+    """Đơn hàng → Cài đặt → Tồn kho: ngưỡng chung lưu qua PATCH /settings, phải là số nguyên không âm."""
+    key = "orders.low_stock_default_threshold"
+    r = await owner_client.patch("/api/desk/control/settings", json={"values": {key: 5}})
+    assert r.status_code == 200 and {s["key"]: s["value"] for s in r.json()}[key] == 5
+    for bad in (-1, "3", 2.5, True):
+        res = await owner_client.patch("/api/desk/control/settings", json={"values": {key: bad}})
+        assert res.status_code == 400, bad
+    assert (await owner_client.patch(f"/api/desk/control/settings/{key}", json={"value": -2})).status_code == 400
+
+
 async def test_integrations_list(helper_client: httpx.AsyncClient) -> None:
     rows = {x["kind"]: x for x in (await helper_client.get("/api/desk/control/integrations")).json()}
     assert rows["einvoice"]["driver"] == "mock" and rows["einvoice"]["is_mock"] is True

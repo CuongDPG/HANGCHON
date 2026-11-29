@@ -42,28 +42,35 @@ import {
   type NotifyChannel,
   type PaymentRow,
 } from "@/lib/api/orders";
-import { ORDER_SETTINGS, orderSections } from "@/lib/desk-sections";
+import { ORDER_SETTINGS, ORDER_SETTINGS_AREA, channelSettingsHref, orderSections } from "@/lib/desk-sections";
+import { SettingsHeader } from "@/components/control/settings-nav";
 import { InventoryTab } from "./inventory-tab";
 
-type Tab = "tien" | "doi-tra" | "ton" | "san" | "mau-tin";
+type Tab = "tien" | "doi-tra" | "ton" | "san";
 
 /**
- * Vận hành đơn hàng — bốn mục tầng 1 của khu Đơn hàng (?tab=): khoản tiền cần xem (g2), đổi trả (g7), tồn kho nhỏ (g8), sàn (g9);
- * mẫu tin (g5) là trang cấu hình (nút bánh răng).
+ * Vận hành đơn hàng — bốn mục tầng 1 của khu Đơn hàng (?tab=): khoản tiền cần xem (g2), đổi trả (g7), tồn kho nhỏ (g8), sàn (g9).
+ * Mẫu tin (g5) là tab đầu của Đơn hàng → Cài đặt (`TemplatesScreen`, /desk/don-hang/mau-tin).
  */
 export function OperationsScreen() {
   const params = useSearchParams();
   const c = useOrderCounts().data;
   const raw = params.get("tab");
-  const tab: Tab = raw === "doi-tra" || raw === "ton" || raw === "san" || raw === "mau-tin" ? raw : "tien";
+  const tab: Tab = raw === "doi-tra" || raw === "ton" || raw === "san" ? raw : "tien";
   return (
     <div className="flex flex-col gap-4">
-      {tab === "mau-tin" ? (
-        <PageHeader title="Mẫu tin" backHref="/desk/don-hang" />
-      ) : (
-        <PageHeader sections={orderSections(c)} active={tab} settings={ORDER_SETTINGS} />
-      )}
-      {tab === "tien" ? <PaymentsTab /> : tab === "doi-tra" ? <ReturnsTab /> : tab === "ton" ? <InventoryTab /> : tab === "san" ? <MarketplaceTab /> : <TemplatesTab />}
+      <PageHeader sections={orderSections(c)} active={tab} settings={ORDER_SETTINGS} />
+      {tab === "tien" ? <PaymentsTab /> : tab === "doi-tra" ? <ReturnsTab /> : tab === "ton" ? <InventoryTab /> : <MarketplaceTab />}
+    </div>
+  );
+}
+
+/** Đơn hàng → Cài đặt → Mẫu tin. */
+export function TemplatesScreen() {
+  return (
+    <div className="flex flex-col gap-4">
+      <SettingsHeader area={ORDER_SETTINGS_AREA} />
+      <TemplatesTab />
     </div>
   );
 }
@@ -263,7 +270,13 @@ function MarketplaceTab() {
           </Card>
         );
       })}
-      <p className="text-[13px] text-ink-2">Đơn sàn vào chung danh sách đơn, không sinh trùng. Tự kéo đơn mỗi 30 phút.</p>
+      <p className="text-[13px] text-ink-2">
+        Đơn sàn vào chung danh sách đơn, không sinh trùng. Tự kéo đơn mỗi 30 phút. Kết nối sàn ở{" "}
+        <Link href={channelSettingsHref("shopee")} className="text-accent">
+          Nội dung → Cài đặt → Kênh bán
+        </Link>
+        .
+      </p>
     </div>
   );
 }

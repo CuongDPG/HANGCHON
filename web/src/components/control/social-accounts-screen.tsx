@@ -26,23 +26,27 @@ import {
 } from "@/lib/api/control";
 import { CONTENT_SETTINGS_AREA } from "@/lib/desk-sections";
 import { SettingsHeader } from "./settings-nav";
-import { OwnerOnly } from "./settings-screens";
+import { WebsiteSettingsSection } from "./settings-screens";
 
 /**
- * Nội dung → Cài đặt → Mạng xã hội: mỗi kênh một thẻ — trạng thái, công tắc Giả lập / Chạy thật, ô khoá cần cho driver thật
+ * Nội dung → Cài đặt → Kênh bán: Website (lời giới thiệu) rồi mỗi kênh mạng xã hội / sàn một thẻ — trạng thái, công tắc Giả lập / Chạy thật, ô khoá cần cho driver thật
  * (bí mật chỉ ghi, hiện 4 ký tự cuối), «Kiểm tra kết nối», nút «Kết nối» với kênh phải cấp quyền qua trang của nền tảng,
  * và hướng dẫn từng bước (chép từ docs/channel-accounts.md, nguồn là backend `channel_config.SPECS`).
+ * Khách (kênh nhắn) và Đơn hàng → Sàn dẫn thẳng tới thẻ của kênh (`#kenh-<kênh>`, `channelSettingsHref`).
  */
 export function SocialAccountsScreen() {
   const { user } = useSession();
   const owner = isOwner(user);
   const { data, isPending, error, refetch } = useChannelAccounts(owner);
   useOAuthResult(data);
-  if (user && !owner) return <OwnerOnly area={CONTENT_SETTINGS_AREA} />;
+  useScrollToHash(data);
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader area={CONTENT_SETTINGS_AREA} />
-      {isPending ? (
+      <WebsiteSettingsSection />
+      {user && !owner ? (
+        <EmptyState title="Tài khoản mạng xã hội và sàn: chỉ chị (chủ cửa hàng) xem được" />
+      ) : isPending ? (
         <SkeletonList rows={4} />
       ) : error ? (
         <EmptyState tone="error" title="Chưa tải được" description={error.message} action={<Button variant="secondary" onClick={() => refetch()}>Thử lại</Button>} />
@@ -56,6 +60,14 @@ export function SocialAccountsScreen() {
       )}
     </div>
   );
+}
+
+/** Link có `#kenh-…` (từ Khách, Đơn hàng → Sàn): thẻ chỉ có sau khi tải xong nên tự cuộn tới khi có dữ liệu. */
+function useScrollToHash(data: ChannelAccount[] | undefined) {
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (data && id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [data]);
 }
 
 /** Sau khi nền tảng chuyển chị về (?kenh=…&ket_qua=ok|loi&loi=…): báo một lần rồi bỏ tham số khỏi URL. */
@@ -299,7 +311,7 @@ function Guide({ item }: { item: ChannelAccount }) {
 
 export type GuideData = ChannelAccount["guide"] & { cost?: string[] };
 
-/** Hộp «Chị cần chuẩn bị… Bước 1, 2, 3…» dùng chung cho Mạng xã hội và Nguồn hàng. */
+/** Hộp «Chị cần chuẩn bị… Bước 1, 2, 3…» dùng chung cho Kênh bán và Nguồn hàng. */
 export function GuideBox({ title, guide: g, open }: { title: string; guide: GuideData; open: boolean }) {
   return (
     <details open={open} className="rounded-md bg-soft/60 p-3 text-[14px] [&[open]>summary]:mb-2">

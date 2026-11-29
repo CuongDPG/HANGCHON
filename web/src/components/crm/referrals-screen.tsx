@@ -33,7 +33,7 @@ import {
 } from "@/lib/api/crm";
 import { formatPercent } from "@/lib/format";
 import { CustomerPicker } from "./customer-picker";
-import { KHACH_CARE_TABS, KHACH_SECTIONS } from "@/lib/desk-sections";
+import { KHACH_CARE_TABS, KHACH_SECTIONS, KHACH_SETTINGS } from "@/lib/desk-sections";
 
 const USE_STATUS: Record<ReferralUse["status"], { label: string; tone: "warning" | "success" | "neutral" | "accent" }> = {
   pending: { label: "Chờ đơn giao xong", tone: "neutral" },
@@ -55,6 +55,7 @@ export function ReferralsScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader
         sections={KHACH_SECTIONS}
+        settings={KHACH_SETTINGS}
         active="care"
         actions={<Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setPickOpen(true)}>Tạo mã</Button>}
       />

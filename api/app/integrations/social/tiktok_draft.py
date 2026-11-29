@@ -10,7 +10,7 @@
 - Số liệu: POST /v2/video/query/?fields=id,view_count,like_count,comment_count,share_count (scope `video.list`).
 - Giới hạn: 6 yêu cầu khởi tạo mỗi phút cho mỗi token người dùng.
 
-Cấu hình: Nội dung → Cài đặt → Mạng xã hội → TikTok (nút «Kết nối TikTok», token tự làm mới — `channel_oauth.tiktok_access_token`),
+Cấu hình: Nội dung → Cài đặt → Kênh bán → TikTok (nút «Kết nối TikTok», token tự làm mới — `channel_oauth.tiktok_access_token`),
 hoặc TIKTOK_ACCESS_TOKEN. Chọn bằng công tắc «Chạy thật» của thẻ hoặc `SOCIAL_CHANNEL_DRIVERS=tiktok=tiktok_draft`. Không có video/ảnh thì không đẩy được: kịch bản chữ để chị tự quay.
 """
 

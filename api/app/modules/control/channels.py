@@ -1,4 +1,4 @@
-"""Nội dung → Cài đặt → Mạng xã hội: xem / lưu tài khoản từng kênh, kiểm tra kết nối, «Kết nối» (OAuth). Chỉ chị (owner).
+"""Nội dung → Cài đặt → Kênh bán: xem / lưu tài khoản từng kênh, kiểm tra kết nối, «Kết nối» (OAuth). Chỉ chị (owner).
 
 Cơ chế lưu và thứ tự Cài đặt > biến môi trường: `app.integrations.channel_config`. Gọi nền tảng: `channel_oauth`.
 Mọi thay đổi ghi `audit_log` (chỉ tên ô đã đổi, không bao giờ ghi giá trị khoá).
@@ -217,7 +217,7 @@ async def start_connect(db: AsyncSession, channel: str, user: User) -> dict[str,
 
 
 def settings_url(**q: str) -> str:
-    return f"{settings.web_base_url.rstrip('/')}/desk/noi-dung/mang-xa-hoi?{urlencode(q)}"
+    return f"{settings.web_base_url.rstrip('/')}/desk/noi-dung/kenh-ban?{urlencode(q)}"
 
 
 async def finish_connect(db: AsyncSession, channel: str, params: dict[str, str]) -> str:

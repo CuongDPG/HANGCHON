@@ -474,7 +474,7 @@ async def tiktok_access_token(margin: float = EARLY_REFRESH) -> str:
         return str(cc.value("tiktok", "access_token"))
     if tok:
         return tok
-    raise IntegrationNotConfigured("TikTok chưa nối: chị vào Nội dung → Cài đặt → Mạng xã hội, bấm «Kết nối TikTok».")
+    raise IntegrationNotConfigured("TikTok chưa nối: chị vào Nội dung → Cài đặt → Kênh bán, bấm «Kết nối TikTok».")
 
 
 async def shopee_access_token(margin: float = EARLY_REFRESH) -> str:
@@ -513,7 +513,7 @@ async def shopee_access_token(margin: float = EARLY_REFRESH) -> str:
         return str(cc.value("shopee", "access_token"))
     if tok:
         return tok
-    raise IntegrationNotConfigured("Shopee chưa nối: chị vào Nội dung → Cài đặt → Mạng xã hội, bấm «Kết nối Shopee».")
+    raise IntegrationNotConfigured("Shopee chưa nối: chị vào Nội dung → Cài đặt → Kênh bán, bấm «Kết nối Shopee».")
 
 
 async def tts_access_token(margin: float = EARLY_REFRESH) -> str:
@@ -547,7 +547,7 @@ async def tts_access_token(margin: float = EARLY_REFRESH) -> str:
     if tok:
         return tok
     raise IntegrationNotConfigured(
-        "TikTok Shop chưa nối: chị vào Nội dung → Cài đặt → Mạng xã hội, bấm «Kết nối TikTok Shop»."
+        "TikTok Shop chưa nối: chị vào Nội dung → Cài đặt → Kênh bán, bấm «Kết nối TikTok Shop»."
     )
 
 

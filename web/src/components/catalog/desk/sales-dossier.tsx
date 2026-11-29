@@ -208,7 +208,7 @@ function LiveBlock({ d, slug }: { d: SalesDossier; slug: string }) {
         )}
       </Card>
       {anySimPost ? (
-        <p className="text-[13px] text-ink-2">Kênh mạng xã hội đang chạy bản giả lập (chưa nối tài khoản thật ở Cài đặt → Tích hợp), nên bài «đã đăng» chưa thật sự lên kênh.</p>
+        <p className="text-[13px] text-ink-2">Kênh mạng xã hội đang chạy bản giả lập (chưa nối tài khoản thật ở Nội dung → Cài đặt → Kênh bán), nên bài «đã đăng» chưa thật sự lên kênh.</p>
       ) : null}
     </Block>
   );

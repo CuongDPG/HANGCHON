@@ -145,7 +145,7 @@ Các driver thật đều **viết theo tài liệu công khai, chưa thử vớ
 | Hộp thư (bình luận, tin nhắn) | dùng chung `SOCIAL_CHANNEL_DRIVERS` ở trên; đặt khoá rồi khai webhook (mục 5); tài khoản kênh tự tạo với driver `meta`/`zalo_oa` khi tin đầu tiên tới | `META_APP_SECRET`, `META_PAGE_ID`, `META_PAGE_TOKEN`, `META_IG_USER_ID`, `META_WEBHOOK_VERIFY_TOKEN`; Zalo: `ZALO_APP_ID`, `ZALO_OA_ID`, `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_SECRET` |
 | Sàn | `MARKETPLACES_DRIVER=shopee` hoặc `tiktok_shop` (khung driver: kéo đơn, cập nhật tồn) | Shopee: `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_SHOP_ID`, `SHOPEE_ACCESS_TOKEN`. TikTok Shop: `TIKTOK_SHOP_APP_KEY`, `TIKTOK_SHOP_APP_SECRET`, `TIKTOK_SHOP_ACCESS_TOKEN`, `TIKTOK_SHOP_CIPHER` |
 | Lưu tệp | `STORAGE_DRIVER=s3` (S3, R2, MinIO; chưa kiểm chứng) | `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` |
-| Báo tin cho khách (g5) | `NOTIFY_CHANNEL_DRIVERS=zalo_oa=zalo_zns,email=email` (kênh không khai dùng `NOTIFY_DRIVER`, mặc định `mock`). Kênh chính / dự phòng chị chọn trong *Cài đặt* (`orders.notify_channel`, `orders.notify_fallback_channels`, vd `["email"]`); màn *Đơn hàng → Vận hành → Mẫu tin* hiện kênh nào đang bật và tin nào gửi lỗi | Zalo ZNS (ZBS Template Message): `ZALO_APP_ID`, `ZALO_APP_SECRET` (khoá bí mật **ứng dụng**), `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_REFRESH_TOKEN`, `ZALO_ZNS_TEMPLATES` (JSON loại tin → `template_id` + `params`, xem `api/.env.example`; mã đăng nhập «Của tôi» là loại tin `login_code`, ô `ma_dang_nhap` — cần một mẫu OTP riêng), `ZALO_ZNS_DEVELOPMENT=true` để gửi thử tới quản trị viên. Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` (`starttls`/`ssl`/`none`), `SMTP_TIMEOUT_SECONDS` |
+| Báo tin cho khách (g5) | `NOTIFY_CHANNEL_DRIVERS=zalo_oa=zalo_zns,email=email` (kênh không khai dùng `NOTIFY_DRIVER`, mặc định `mock`). Kênh chính / dự phòng chị chọn trong *Cài đặt* (`orders.notify_channel`, `orders.notify_fallback_channels`, vd `["email"]`); màn *Đơn hàng → Cài đặt → Mẫu tin* hiện kênh nào đang bật và tin nào gửi lỗi | Zalo ZNS (ZBS Template Message): `ZALO_APP_ID`, `ZALO_APP_SECRET` (khoá bí mật **ứng dụng**), `ZALO_OA_ACCESS_TOKEN`, `ZALO_OA_REFRESH_TOKEN`, `ZALO_ZNS_TEMPLATES` (JSON loại tin → `template_id` + `params`, xem `api/.env.example`; mã đăng nhập «Của tôi» là loại tin `login_code`, ô `ma_dang_nhap` — cần một mẫu OTP riêng), `ZALO_ZNS_DEVELOPMENT=true` để gửi thử tới quản trị viên. Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` (`starttls`/`ssl`/`none`), `SMTP_TIMEOUT_SECONDS` |
 | Hoá đơn điện tử (`EINVOICE_DRIVER`) | — | Hiện chỉ có `mock` (chưa chọn nhà cung cấp, xem [status.md](status.md)). Ở prod driver `mock` **từ chối phát hành** (báo lỗi rõ cho chị), không phát số hoá đơn giả. |
 
 **AI đổi ngay trên giao diện.** Chị vào *Cài đặt → AI và khoá API*: chọn nhà cung cấp, dán khoá (lưu mã hoá bằng
@@ -156,7 +156,7 @@ Cài đặt thì lấy biến môi trường. Đang chạy bằng biến môi tr
 `docker exec hangchon-api python -m app.ai.import_env_config` (máy dev: `cd api && uv run python -m app.ai.import_env_config`) (chép `AI_PROVIDER`, khoá, model, effort vào CSDL đã mã
 hoá; chạy lại không sinh trùng, không in khoá), rồi có thể xoá khoá khỏi env của Dokploy. Chỉ chị (owner) xem/sửa được màn này.
 
-**Mạng xã hội và sàn: chị tự nối ở *Nội dung → Cài đặt → Mạng xã hội* (từ 26/11).** Mỗi kênh (Facebook, Instagram, Threads, TikTok,
+**Mạng xã hội và sàn: chị tự nối ở *Nội dung → Cài đặt → Kênh bán* (từ 26/11).** Mỗi kênh (Facebook, Instagram, Threads, TikTok,
 Zalo OA, Shopee, TikTok Shop) có thẻ nhập khoá (mã hoá bằng `SECRETS_ENCRYPTION_KEY`, chỉ hiện 4 ký tự cuối), nút *Kiểm
 tra kết nối*, nút *Kết nối* cho kênh phải cấp quyền OAuth (TikTok, Shopee, TikTok Shop — Redirect URI là
 `$WEB_BASE_URL/api/hooks/oauth/<kênh>`, nên `WEB_BASE_URL` phải đúng tên miền thật, https) và công tắc *Giả lập ↔ Chạy thật*.
@@ -228,7 +228,7 @@ Thử khôi phục định kỳ trên máy khác (hoặc bằng `KEEP=1 scripts/
 - [ ] AI thật: chọn nhà cung cấp + khoá ở *Cài đặt → AI và khoá API* (hoặc `AI_PROVIDER` + khoá trong env), bấm *Kiểm tra kết nối* thấy cả hai tầng «Được»; đặt **trần chi phí AI** (`AI_MONTHLY_BUDGET_VND` hoặc trên *Tự chủ → Chi phí AI*) và kiểm một tác vụ AI chạy được.
 - [ ] Mức tự chủ AI vẫn «thận trọng»: mọi thứ khách nhìn thấy đều chờ chị duyệt (*Tự chủ*).
 - [ ] **Không mở bán khi `PAYMENTS_DRIVER=mock`**: ở prod webhook mock 404 nên chuyển khoản không bao giờ tự khớp. Bật `sepay`, chuyển khoản thử một đơn nhỏ, thấy đơn tự chuyển «đã trả».
-- [ ] Báo tin cho khách: màn *Vận hành → Mẫu tin* không còn kênh nào ghi «driver giả» / «chưa cấu hình»; gửi thử một mốc (ZNS: `ZALO_ZNS_DEVELOPMENT=true` tới số quản trị viên) rồi tắt cờ đó.
+- [ ] Báo tin cho khách: màn *Đơn hàng → Cài đặt → Mẫu tin* không còn kênh nào ghi «driver giả» / «chưa cấu hình»; gửi thử một mốc (ZNS: `ZALO_ZNS_DEVELOPMENT=true` tới số quản trị viên) rồi tắt cờ đó.
 - [ ] Thông tin ngân hàng thật: `BANK_CODE`, `BANK_ACCOUNT_NO`, `BANK_ACCOUNT_NAME` (mã QR trên trang đặt hàng hiện đúng).
 - [ ] Vận chuyển thật (`ghn`/`ghtk`) đã tạo thử một vận đơn và nhận được webhook trạng thái.
 - [ ] Webhook đã khai ở SePay, Meta, Zalo OA, hãng giao (mục 5).

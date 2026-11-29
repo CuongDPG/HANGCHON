@@ -160,7 +160,7 @@ for (const p of [
   { path: "/desk/don-hang/van-hanh", name: "desk-van-hanh-tien", heading: "Tiền về" },
   { path: "/desk/don-hang/van-hanh?tab=ton", name: "desk-van-hanh-ton", heading: "Tồn kho" },
   { path: "/desk/don-hang/van-hanh?tab=san", name: "desk-van-hanh-san", heading: "Sàn" },
-  { path: "/desk/don-hang/van-hanh?tab=mau-tin", name: "desk-van-hanh-mau-tin", heading: "Mẫu tin" },
+  { path: "/desk/don-hang/mau-tin", name: "desk-mau-tin", heading: "Cài đặt đơn hàng" },
 ]) {
   test(`mở ${p.path}`, async ({ page }, info) => {
     test.skip(!(await login(page)), "Cần API đang chạy với tài khoản chị");

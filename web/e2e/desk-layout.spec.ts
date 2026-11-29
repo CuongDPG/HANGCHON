@@ -34,7 +34,8 @@ const SECTIONS: Record<string, string[]> = {
   "Sổ sách": ["/desk/so-sach", "/desk/so-sach?tab=chi-phi", "/desk/so-sach?tab=hoa-don"],
   "Cài đặt": ["/desk/cai-dat/cua-hang", "/desk/cai-dat/tich-hop", "/desk/cai-dat/tai-khoan"],
   "Cài đặt săn hàng": ["/desk/san-hang/khung-cham", "/desk/san-hang/nguon-hang"],
-  "Cài đặt nội dung": ["/desk/noi-dung/giong", "/desk/noi-dung/mang-xa-hoi"],
+  "Cài đặt nội dung": ["/desk/noi-dung/giong", "/desk/noi-dung/kenh-ban"],
+  "Cài đặt đơn hàng": ["/desk/don-hang/mau-tin", "/desk/don-hang/nhan-tien", "/desk/don-hang/phi-giao", "/desk/don-hang/nguong-ton"],
 };
 
 /** Đo đầu trang và mép trên của phần tử nội dung đầu tiên sau đầu trang (tính từ đầu tài liệu). */

@@ -33,7 +33,7 @@ import {
   type Reminder,
   type ReorderRule,
 } from "@/lib/api/crm";
-import { KHACH_CARE_TABS, KHACH_SECTIONS } from "@/lib/desk-sections";
+import { KHACH_CARE_TABS, KHACH_SECTIONS, KHACH_SETTINGS } from "@/lib/desk-sections";
 import { useUrlParam } from "@/lib/use-url-param";
 
 type Tab = "pending_review" | "scheduled" | "sent" | "skipped";
@@ -50,6 +50,7 @@ export function ReorderScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader
         sections={KHACH_SECTIONS}
+        settings={KHACH_SETTINGS}
         active="care"
         actions={
           <Button

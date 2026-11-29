@@ -55,7 +55,7 @@ export function InventoryTab() {
           {defaultThreshold !== undefined ? (
             <span>
               Ngưỡng chung: còn ≤ {defaultThreshold} cái (đổi ở{" "}
-              <Link href="/desk/cai-dat" className="text-accent">
+              <Link href="/desk/don-hang/nguong-ton" className="text-accent">
                 Cài đặt
               </Link>
               ), từng món đặt riêng được.

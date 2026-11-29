@@ -26,7 +26,10 @@ const nextConfig: NextConfig = {
       { source: "/don", destination: "/cua-toi?tab=don", permanent: true },
       // Cài đặt chung chỉ giữ phần cả hệ thống (29/11): Nguồn hàng về Săn hàng → Cài đặt, Mạng xã hội về Nội dung → Cài đặt.
       { source: "/desk/cai-dat/nguon-hang", destination: "/desk/san-hang/nguon-hang", permanent: true },
-      { source: "/desk/cai-dat/mang-xa-hoi", destination: "/desk/noi-dung/mang-xa-hoi", permanent: true },
+      { source: "/desk/cai-dat/mang-xa-hoi", destination: "/desk/noi-dung/kenh-ban", permanent: true },
+      // Kênh bán (29/11): website + mạng xã hội + sàn chung một trang; lời website, tài khoản nhận tiền, phí giao rời Cài đặt → Cửa hàng.
+      { source: "/desk/noi-dung/mang-xa-hoi", destination: "/desk/noi-dung/kenh-ban", permanent: true },
+      { source: "/desk/don-hang/van-hanh", has: [{ type: "query", key: "tab", value: "mau-tin" }], destination: "/desk/don-hang/mau-tin", permanent: true },
     ];
   },
   async rewrites() {

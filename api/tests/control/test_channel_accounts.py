@@ -1,4 +1,4 @@
-"""Nội dung → Cài đặt → Mạng xã hội: lưu khoá kênh (mã hoá, chỉ trả dạng che), kiểm tra kết nối, «Kết nối» OAuth, tự làm mới
+"""Nội dung → Cài đặt → Kênh bán: lưu khoá kênh (mã hoá, chỉ trả dạng che), kiểm tra kết nối, «Kết nối» OAuth, tự làm mới
 token, công tắc giả lập ↔ thật mà driver tuân theo. Không gọi nền tảng thật: mọi HTTP đi qua httpx.MockTransport."""
 
 from __future__ import annotations
@@ -230,9 +230,7 @@ async def test_tiktok_connect_callback_and_refresh(
     assert bad.status_code == 303 and "ket_qua=loi" in bad.headers["location"] and not calls
 
     ok = await client.get("/api/hooks/oauth/tiktok", params={"code": "the-code", "state": state})
-    assert ok.status_code == 303 and ok.headers["location"].endswith(
-        "/desk/noi-dung/mang-xa-hoi?kenh=tiktok&ket_qua=ok"
-    )
+    assert ok.status_code == 303 and ok.headers["location"].endswith("/desk/noi-dung/kenh-ban?kenh=tiktok&ket_qua=ok")
     # state chỉ dùng một lần
     again = await client.get("/api/hooks/oauth/tiktok", params={"code": "the-code", "state": state})
     assert "ket_qua=loi" in again.headers["location"]

@@ -6,7 +6,7 @@ import { useDeferredValue, useState } from "react";
 import { Badge, Button, Card, DateTime, EmptyState, IconButton, LevelTag, PageHeader, SkeletonList, Tabs, Toolbar, ToolbarSearch } from "@/components/ui";
 import { useInboxMeta, useThreadCounts, useThreads, type InboxTab, type ThreadItem } from "@/lib/api/inbox";
 import { cn } from "@/lib/cn";
-import { KHACH_SECTIONS } from "@/lib/desk-sections";
+import { KHACH_SECTIONS, KHACH_SETTINGS } from "@/lib/desk-sections";
 import { useUrlParam } from "@/lib/use-url-param";
 import { DraftBox } from "./draft-box";
 import { SimulateSheet } from "./simulate-sheet";
@@ -26,6 +26,7 @@ export function InboxScreen() {
     <div className="flex flex-col gap-4">
       <PageHeader
         sections={KHACH_SECTIONS}
+        settings={KHACH_SETTINGS}
         active="inbox"
         actions={
           meta.data?.simulate_enabled ? (

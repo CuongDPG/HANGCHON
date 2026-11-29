@@ -1,11 +1,11 @@
-# Nối tài khoản các kênh (Nội dung → Cài đặt → Mạng xã hội)
+# Nối tài khoản các kênh (Nội dung → Cài đặt → Kênh bán)
 
 Tài liệu cho chị (chủ cửa hàng) và người cài máy chủ: muốn Hàng Chọn tự đăng bài, đọc tin nhắn, đồng bộ đơn trên từng kênh
 thì chị cần **có gì**, **nhập gì**, **token sống bao lâu** và **giới hạn** của từng nền tảng. Mọi điều dưới đây đọc từ
 tài liệu chính thức ngày 26/11/2026 (đường dẫn ở từng mục). **Chưa thử với tài khoản thật nào** — lần đầu bật mỗi kênh,
 chị thử bằng một bài/đơn nhỏ.
 
-Màn hình: `/desk/noi-dung/mang-xa-hoi` (chỉ chị). Mỗi kênh một thẻ: trạng thái (Giả lập / Chưa nối / Đã nối thật + tên tài
+Màn hình: `/desk/noi-dung/kenh-ban` (tài khoản kênh chỉ chị thấy; đầu trang là thẻ Website, người phụ giúp xem được). Khách → «Kênh nhắn» và Đơn hàng → Sàn dẫn thẳng tới thẻ kênh (`#kenh-facebook`, `#kenh-shopee`). Mỗi kênh một thẻ: trạng thái (Giả lập / Chưa nối / Đã nối thật + tên tài
 khoản), công tắc **Giả lập ↔ Chạy thật**, các ô cần nhập, nút **Kiểm tra kết nối**, nút **Kết nối** với kênh phải cấp quyền
 trên trang của nền tảng, và hướng dẫn từng bước (chữ trong thẻ lấy từ `api/app/integrations/channel_config.py`).
 

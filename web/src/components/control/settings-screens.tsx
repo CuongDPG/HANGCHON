@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronRight, Plug, RotateCw, Share2, UserPlus, UsersRound } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -36,7 +36,7 @@ import { formatNumber } from "@/lib/format";
 import type { ThemePreference } from "@/lib/theme";
 import { useThemePreference } from "@/lib/use-theme";
 import { useMutation } from "@tanstack/react-query";
-import type { SettingsArea } from "@/lib/desk-sections";
+import { ORDER_SETTINGS_AREA, type SettingsArea } from "@/lib/desk-sections";
 import { SettingsHeader } from "./settings-nav";
 
 /* ---------- khung chung ---------- */
@@ -50,114 +50,111 @@ export function OwnerOnly({ area }: { area?: SettingsArea }) {
   );
 }
 
-/* ---------- cửa hàng ---------- */
+/* ---------- form cài đặt theo khoá (PATCH /settings chỉ gửi ô đã đổi) ---------- */
 
+/** Một ô: `key` là khoá cài đặt (vd «store.name»); `money`/`count` lưu số nguyên (tiền VND / số cái). */
+type FieldSpec = {
+  key: string;
+  label: string;
+  schema: z.ZodString;
+  kind?: "text" | "textarea" | "money" | "count";
+  hint?: string;
+  placeholder?: string;
+  trailing?: string;
+  inputMode?: "numeric";
+};
+/** Một nhóm ô có nhãn; phần tử là mảng thì hai ô chung một hàng (ô đầu hẹp). */
+type FieldGroup = { label: string; fields: (FieldSpec | [FieldSpec, FieldSpec])[] };
+
+const numeric = (f: FieldSpec) => f.kind === "money" || f.kind === "count";
 // Tên ô trong form KHÔNG có dấu chấm: react-hook-form hiểu «store.name» là đường dẫn lồng nhau
-// (ghi vào values.store.name) còn zod lọc mất → bấm Lưu gửi lại giá trị cũ. Lưu thì ghép «store.» vào.
-const STORE_FIELDS = [
-  "name",
-  "tagline",
-  "picker_name",
-  "picker_intro",
-  "bank_code",
-  "bank_account_no",
-  "bank_account_name",
-  "default_shipping_fee_vnd",
-] as const;
+// (ghi vào values.store.name) còn zod lọc mất → bấm Lưu gửi lại giá trị cũ. Lưu thì đổi lại về khoá thật.
+const formName = (key: string) => key.replaceAll(".", "__");
 
-const storeSchema = z.object({
-  name: z.string().trim().min(1, "Cửa hàng cần có tên").max(80),
-  tagline: z.string().max(160, "Tối đa 160 ký tự"),
-  picker_name: z.string().max(80, "Tối đa 80 ký tự"),
-  picker_intro: z.string().max(1500, "Tối đa 1.500 ký tự"),
-  bank_code: z.string().max(20, "Tối đa 20 ký tự"),
-  bank_account_no: z.string().regex(/^\d{0,20}$/, "Số tài khoản chỉ gồm chữ số"),
-  bank_account_name: z.string().max(80, "Tối đa 80 ký tự"),
-  default_shipping_fee_vnd: z.string().regex(/^[\d.]*$/, "Nhập số tiền"),
-});
-type StoreValues = z.infer<typeof storeSchema>;
-
-export function StoreSettingsScreen() {
-  const { data, isPending, error, refetch } = useSettings();
+function SettingsFormScreen({ area, groups, saved, footer }: { area?: SettingsArea; groups: FieldGroup[]; saved: string; footer?: ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader />
-      {isPending ? (
-        <SkeletonList rows={4} />
-      ) : error ? (
-        <EmptyState
-          tone="error"
-          title="Chưa tải được cài đặt"
-          description={error.message}
-          action={
-            <Button variant="secondary" icon={<RotateCw className="size-4" />} onClick={() => refetch()}>
-              Thử lại
-            </Button>
-          }
-        />
-      ) : (
-        <StoreForm values={Object.fromEntries(data.map((s) => [s.key, s.value]))} />
-      )}
+      <SettingsHeader area={area} />
+      <SettingsFormBody groups={groups} saved={saved} />
+      {footer}
     </div>
   );
 }
 
-function StoreForm({ values }: { values: Record<string, unknown> }) {
+/** Tải cài đặt rồi dựng form (dùng riêng được trong một trang khác, vd. phần Website của Kênh bán). */
+function SettingsFormBody({ groups, saved }: { groups: FieldGroup[]; saved: string }) {
+  const { data, isPending, error, refetch } = useSettings();
+  return isPending ? (
+    <SkeletonList rows={3} />
+  ) : error ? (
+    <EmptyState
+      tone="error"
+      title="Chưa tải được cài đặt"
+      description={error.message}
+      action={
+        <Button variant="secondary" icon={<RotateCw className="size-4" />} onClick={() => refetch()}>
+          Thử lại
+        </Button>
+      }
+    />
+  ) : (
+    <SettingsForm groups={groups} saved={saved} values={Object.fromEntries(data.map((s) => [s.key, s.value]))} />
+  );
+}
+
+function SettingsForm({ groups, saved, values }: { groups: FieldGroup[]; saved: string; values: Record<string, unknown> }) {
   const { user } = useSession();
   const owner = isOwner(user);
   const save = useSaveSettings();
+  const fields = groups.flatMap((g) => g.fields.flat());
+  const schema = z.object(Object.fromEntries(fields.map((f) => [formName(f.key), f.schema])));
   const defaults = Object.fromEntries(
-    STORE_FIELDS.map((f) => {
-      const v = values[`store.${f}`];
-      return [f, f === "default_shipping_fee_vnd" ? formatNumber(Number(v ?? 0)) : String(v ?? "")];
+    fields.map((f) => {
+      const v = values[f.key];
+      return [formName(f.key), f.kind === "money" ? formatNumber(Number(v ?? 0)) : String(v ?? "")];
     }),
-  ) as StoreValues;
-  const { register, handleSubmit, formState, reset } = useForm<StoreValues>({ resolver: zodResolver(storeSchema), defaultValues: defaults });
+  ) as Record<string, string>;
+  const { register, handleSubmit, formState, reset } = useForm<Record<string, string>>({ resolver: zodResolver(schema), defaultValues: defaults });
   const e = formState.errors;
 
   const onSubmit = handleSubmit(async (v) => {
     const out: Record<string, unknown> = {};
-    for (const f of STORE_FIELDS) {
-      const next = f === "default_shipping_fee_vnd" ? Number(v[f].replace(/\D/g, "") || 0) : v[f].trim();
-      if (next !== (values[`store.${f}`] ?? "")) out[`store.${f}`] = next;
+    for (const f of fields) {
+      const raw = v[formName(f.key)] ?? "";
+      const next = numeric(f) ? Number(raw.replace(/\D/g, "") || 0) : raw.trim();
+      if (next !== (values[f.key] ?? "")) out[f.key] = next;
     }
     if (!Object.keys(out).length) return notifySuccess("Không có gì thay đổi");
     await save.mutateAsync(out);
     reset(v);
-    notifySuccess("Đã lưu thông tin cửa hàng");
+    notifySuccess(saved);
   });
+
+  const input = (f: FieldSpec) => {
+    const common = { label: f.label, hint: f.hint, placeholder: f.placeholder, error: e[formName(f.key)]?.message, ...register(formName(f.key)) };
+    return f.kind === "textarea" ? (
+      <Textarea key={f.key} rows={4} {...common} />
+    ) : (
+      <Input key={f.key} inputMode={numeric(f) ? "numeric" : f.inputMode} trailing={f.trailing} {...common} />
+    );
+  };
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <fieldset disabled={!owner} className="flex flex-col gap-3">
-        <SectionLabel>Cửa hàng</SectionLabel>
-        <Input label="Tên cửa hàng" error={e.name?.message} {...register("name")} />
-        <Input label="Câu giới thiệu" hint="Một dòng dưới tên cửa hàng." error={e.tagline?.message} {...register("tagline")} />
-      </fieldset>
-      <fieldset disabled={!owner} className="flex flex-col gap-3">
-        <SectionLabel>Người chọn</SectionLabel>
-        <Input label="Tên người chọn" placeholder="Vd: Mai" hint="Khách thấy tên này ở trang «Về Hàng Chọn» và trong khung hỏi đáp; chỉ ghi tên, không thêm «chị»." error={e.picker_name?.message} {...register("picker_name")} />
-        <Textarea label="Lời giới thiệu" rows={4} placeholder="Vd: Mình chọn hàng thế nào, thử bao lâu, vì sao bán…" hint="Khách đọc đoạn này ở trang «Về Hàng Chọn»: viết xưng «mình»." error={e.picker_intro?.message} {...register("picker_intro")} />
-      </fieldset>
-      <fieldset disabled={!owner} className="flex flex-col gap-3">
-        <SectionLabel>Nhận chuyển khoản</SectionLabel>
-        <div className="grid grid-cols-[7rem_1fr] gap-3">
-          <Input label="Ngân hàng" placeholder="VCB" error={e.bank_code?.message} {...register("bank_code")} />
-          <Input label="Số tài khoản" inputMode="numeric" error={e.bank_account_no?.message} {...register("bank_account_no")} />
-        </div>
-        <Input label="Tên chủ tài khoản" hint="Viết hoa không dấu, đúng như trên ngân hàng." error={e.bank_account_name?.message} {...register("bank_account_name")} />
-      </fieldset>
-      <fieldset disabled={!owner} className="flex flex-col gap-3">
-        <SectionLabel>Giao hàng</SectionLabel>
-        <Input
-          label="Phí giao mặc định"
-          inputMode="numeric"
-          trailing="đ"
-          hint="Áp khi chưa lấy được báo giá của hãng giao."
-          error={e.default_shipping_fee_vnd?.message}
-          {...register("default_shipping_fee_vnd")}
-        />
-      </fieldset>
+      {groups.map((g) => (
+        <fieldset key={g.label} disabled={!owner} className="flex flex-col gap-3">
+          <SectionLabel>{g.label}</SectionLabel>
+          {g.fields.map((f) =>
+            Array.isArray(f) ? (
+              <div key={f[0].key} className="grid grid-cols-[7rem_1fr] gap-3">
+                {f.map(input)}
+              </div>
+            ) : (
+              input(f)
+            ),
+          )}
+        </fieldset>
+      ))}
       {owner ? (
         <Button type="submit" loading={save.isPending} disabled={!formState.isDirty} className="self-start">
           Lưu thay đổi
@@ -167,6 +164,126 @@ function StoreForm({ values }: { values: Record<string, unknown> }) {
       )}
     </form>
   );
+}
+
+/* ---------- Cài đặt → Cửa hàng: tên cửa hàng (phần còn lại theo khu dùng nó) ---------- */
+
+const STORE_GROUPS: FieldGroup[] = [
+  { label: "Cửa hàng", fields: [{ key: "store.name", label: "Tên cửa hàng", schema: z.string().trim().min(1, "Cửa hàng cần có tên").max(80) }] },
+];
+
+export function StoreSettingsScreen() {
+  return (
+    <SettingsFormScreen
+      groups={STORE_GROUPS}
+      saved="Đã lưu thông tin cửa hàng"
+      footer={
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+          <Link href="/desk/noi-dung/kenh-ban" className="text-accent hover:underline">
+            Câu giới thiệu, người chọn: Nội dung → Cài đặt → Kênh bán
+          </Link>
+          <Link href="/desk/don-hang/nhan-tien" className="text-accent hover:underline">
+            Tài khoản nhận tiền, phí giao, ngưỡng tồn: Đơn hàng → Cài đặt
+          </Link>
+        </p>
+      }
+    />
+  );
+}
+
+/* ---------- Nội dung → Cài đặt → Kênh bán, phần Website: lời trên website ---------- */
+
+const WEBSITE_GROUPS: FieldGroup[] = [
+  { label: "Lời trên website", fields: [{ key: "store.tagline", label: "Câu giới thiệu", hint: "Một dòng dưới tên cửa hàng.", schema: z.string().max(160, "Tối đa 160 ký tự") }] },
+  {
+    label: "Người chọn",
+    fields: [
+      {
+        key: "store.picker_name",
+        label: "Tên người chọn",
+        placeholder: "Vd: Mai",
+        hint: "Khách thấy tên này ở trang «Về Hàng Chọn» và trong khung hỏi đáp; chỉ ghi tên, không thêm «chị».",
+        schema: z.string().max(80, "Tối đa 80 ký tự"),
+      },
+      {
+        key: "store.picker_intro",
+        label: "Lời giới thiệu",
+        kind: "textarea",
+        placeholder: "Vd: Mình chọn hàng thế nào, thử bao lâu, vì sao bán…",
+        hint: "Khách đọc đoạn này ở trang «Về Hàng Chọn»: viết xưng «mình».",
+        schema: z.string().max(1500, "Tối đa 1.500 ký tự"),
+      },
+    ],
+  },
+];
+
+/** Kênh Website trong Kênh bán: câu giới thiệu + người chọn (người phụ giúp xem được, chỉ chị sửa). */
+export function WebsiteSettingsSection() {
+  return (
+    <Card id="kenh-website" role="region" aria-label="Website" className="flex scroll-mt-20 flex-col gap-3">
+      <h2 className="text-[18px]">Website</h2>
+      <SettingsFormBody groups={WEBSITE_GROUPS} saved="Đã lưu lời trên website" />
+    </Card>
+  );
+}
+
+/* ---------- Đơn hàng → Cài đặt: Nhận tiền · Giao hàng · Tồn kho ---------- */
+
+const PAYMENT_GROUPS: FieldGroup[] = [
+  {
+    label: "Nhận chuyển khoản",
+    fields: [
+      [
+        { key: "store.bank_code", label: "Ngân hàng", placeholder: "VCB", schema: z.string().max(20, "Tối đa 20 ký tự") },
+        { key: "store.bank_account_no", label: "Số tài khoản", inputMode: "numeric", schema: z.string().regex(/^\d{0,20}$/, "Số tài khoản chỉ gồm chữ số") },
+      ],
+      { key: "store.bank_account_name", label: "Tên chủ tài khoản", hint: "Viết hoa không dấu, đúng như trên ngân hàng.", schema: z.string().max(80, "Tối đa 80 ký tự") },
+    ],
+  },
+];
+
+const SHIPPING_GROUPS: FieldGroup[] = [
+  {
+    label: "Giao hàng",
+    fields: [
+      {
+        key: "store.default_shipping_fee_vnd",
+        label: "Phí giao mặc định",
+        kind: "money",
+        trailing: "đ",
+        hint: "Áp khi chưa lấy được báo giá của hãng giao.",
+        schema: z.string().regex(/^[\d.]*$/, "Nhập số tiền"),
+      },
+    ],
+  },
+];
+
+const STOCK_GROUPS: FieldGroup[] = [
+  {
+    label: "Tồn kho",
+    fields: [
+      {
+        key: "orders.low_stock_default_threshold",
+        label: "Ngưỡng báo sắp hết",
+        kind: "count",
+        trailing: "cái",
+        hint: "Món giữ sẵn còn bằng hoặc ít hơn số này thì AI báo sắp hết. Từng món đặt riêng được ở Tồn kho.",
+        schema: z.string().regex(/^\d{1,4}$/, "Nhập số cái"),
+      },
+    ],
+  },
+];
+
+export function PaymentSettingsScreen() {
+  return <SettingsFormScreen area={ORDER_SETTINGS_AREA} groups={PAYMENT_GROUPS} saved="Đã lưu tài khoản nhận tiền" />;
+}
+
+export function ShippingSettingsScreen() {
+  return <SettingsFormScreen area={ORDER_SETTINGS_AREA} groups={SHIPPING_GROUPS} saved="Đã lưu phí giao" />;
+}
+
+export function StockSettingsScreen() {
+  return <SettingsFormScreen area={ORDER_SETTINGS_AREA} groups={STOCK_GROUPS} saved="Đã lưu ngưỡng tồn" />;
 }
 
 /* ---------- tài khoản: đổi mật khẩu ---------- */
@@ -487,13 +604,13 @@ export function IntegrationsScreen() {
       )}
       {isOwner(user) ? (
         <Link
-          href="/desk/noi-dung/mang-xa-hoi"
+          href="/desk/noi-dung/kenh-ban"
           className="flex items-center gap-3 rounded-md border border-line bg-surface p-3.5 transition-colors hover:bg-soft-2"
         >
           <Share2 className="size-5 shrink-0 text-accent" aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">Mạng xã hội và sàn</span>
-            <span className="block text-[13px] text-ink-2">Chị tự nối Facebook, Instagram, Threads, TikTok, Zalo OA, Shopee, TikTok Shop và bật chạy thật từng kênh.</span>
+            <span className="block text-[15px] font-semibold">Kênh bán (Nội dung → Cài đặt)</span>
+            <span className="block text-[13px] text-ink-2">Chị tự nối Facebook, Instagram, Threads, TikTok, Zalo OA, Shopee, TikTok Shop (cả khoá webhook cho Hộp thư) và bật chạy thật từng kênh.</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-ink-3" aria-hidden />
         </Link>

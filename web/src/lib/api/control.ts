@@ -431,7 +431,7 @@ export function useIntegrations() {
   return useQuery({ queryKey: controlKeys.integrations(), queryFn: () => api.get<Integration[]>(`${BASE}/integrations`) });
 }
 
-/* ---------- tài khoản kênh: Nội dung → Cài đặt → Mạng xã hội (chỉ chị) ---------- */
+/* ---------- tài khoản kênh: Nội dung → Cài đặt → Kênh bán (chỉ chị) ---------- */
 
 export type ChannelField = {
   key: string;

@@ -101,7 +101,7 @@ export function CheckChips({ findings, onOverride }: { findings: CheckFinding[];
   );
 }
 
-/** Nút bánh răng của khu Nội dung → Cài đặt nội dung (Giọng của chị, Mạng xã hội). */
+/** Nút bánh răng của khu Nội dung → Cài đặt nội dung (Giọng của chị, Kênh bán). */
 export { CONTENT_SETTINGS } from "@/lib/desk-sections";
 
 /** URL tệp từ API (tuyệt đối) → đường dẫn cùng origin để cookie đăng nhập đi kèm. */

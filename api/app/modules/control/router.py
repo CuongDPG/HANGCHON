@@ -387,18 +387,26 @@ async def list_settings(_: CurrentUser, db: DbSession) -> list[dict]:
     return await service.list_settings(db)
 
 
+def _check_setting_value(key: str, value: Any) -> None:
+    """Tiền (`*_vnd`) và cài đặt mặc định là số nguyên (vd ngưỡng tồn) phải là số nguyên không âm; None = về mặc định."""
+    spec = SETTINGS.get(key)
+    default = spec.default if spec else None
+    is_int = key.endswith("_vnd") or (isinstance(default, int) and not isinstance(default, bool))
+    if value is None or not is_int:
+        return
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        label = spec.label if spec else key
+        kind = "số tiền nguyên" if key.endswith("_vnd") else "số nguyên"
+        raise BadRequest(f"«{label}» phải là {kind}, không âm.")
+
+
 @router.patch("/settings", response_model=list[SettingOut], summary="Lưu nhiều cài đặt một lần")
 async def update_settings(body: SettingsBulkUpdate, user: OwnerUser, db: DbSession) -> list[dict]:
     unknown = [k for k in body.values if k not in SETTINGS]
     if unknown:
         raise BadRequest(f"Không có cài đặt: {', '.join(unknown)}.")
     for key, value in body.values.items():
-        if (
-            key.endswith("_vnd")
-            and value is not None
-            and (not isinstance(value, int) or isinstance(value, bool) or value < 0)
-        ):
-            raise BadRequest(f"«{SETTINGS[key].label}» phải là số tiền nguyên, không âm.")
+        _check_setting_value(key, value)
     current = {s["key"]: s["value"] for s in await service.list_settings(db)}
     for key, value in body.values.items():
         if current.get(key) != value:
@@ -411,7 +419,8 @@ async def update_setting(key: str, body: SettingUpdate, user: OwnerUser, db: DbS
     if key.startswith(
         (channel_config.PREFIX, source_config.PREFIX, source_profiles.PREFIX)
     ):  # chỉ sửa qua màn hình riêng
-        raise BadRequest("Cài đặt này sửa ở Nội dung → Cài đặt → Mạng xã hội / Săn hàng → Cài đặt → Nguồn hàng.")
+        raise BadRequest("Cài đặt này sửa ở Nội dung → Cài đặt → Kênh bán / Săn hàng → Cài đặt → Nguồn hàng.")
+    _check_setting_value(key, body.value)
     await service.set_setting(db, key, body.value, user)
     return next(s for s in await service.list_settings(db) if s["key"] == key)
 
@@ -445,7 +454,7 @@ async def list_audit(
     return await paginate(db, q.order_by(AuditLog.created_at.desc()), page, _row, scalars=False)
 
 
-# tài khoản kênh: Nội dung → Cài đặt → Mạng xã hội — chỉ owner (khoá chỉ trả dạng che)
+# tài khoản kênh: Nội dung → Cài đặt → Kênh bán — chỉ owner (khoá chỉ trả dạng che)
 
 
 @router.get("/channels", response_model=list[ChannelAccountOut], summary="Tài khoản từng kênh + công tắc thật/giả lập")
@@ -552,7 +561,7 @@ async def list_integrations(_: CurrentUser) -> list[IntegrationOut]:
         if kind in (
             "social",
             "marketplaces",
-        ):  # công tắc từng kênh ở Nội dung → Cài đặt → Mạng xã hội thắng biến môi trường
+        ):  # công tắc từng kênh ở Nội dung → Cài đặt → Kênh bán thắng biến môi trường
             chans = channel_config.SOCIAL_CHANNELS if kind == "social" else channel_config.MARKETPLACE_CHANNELS
             if any(channel_config.mode(c) for c in chans):
                 used = list(

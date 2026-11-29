@@ -1,4 +1,4 @@
-"""Tài khoản kênh chị nối ở *Nội dung → Cài đặt → Mạng xã hội*: thông tin từng kênh + công tắc giả lập ↔ thật.
+"""Tài khoản kênh chị nối ở *Nội dung → Cài đặt → Kênh bán*: thông tin từng kênh + công tắc giả lập ↔ thật.
 
 Thứ tự lấy giá trị: **Cài đặt (CSDL) > biến môi trường > trống**. Công tắc chạy thật/giả lập của một kênh trong CSDL thắng
 `SOCIAL_CHANNEL_DRIVERS` / `SOCIAL_DRIVER` / `MARKETPLACES_DRIVER`; kênh chưa đặt công tắc thì theo biến môi trường.

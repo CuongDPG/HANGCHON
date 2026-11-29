@@ -19,14 +19,14 @@ import {
 } from "@/components/ui";
 import { INVITE_STATUS_LABEL, useInviteStatus, useInviteTesters, useTrialCandidates, type TesterInvite, type TrialCandidate } from "@/lib/api/crm";
 import { CustomerPicker } from "./customer-picker";
-import { KHACH_SECTIONS, KHACH_TRIAL_TABS } from "@/lib/desk-sections";
+import { KHACH_SECTIONS, KHACH_SETTINGS, KHACH_TRIAL_TABS } from "@/lib/desk-sections";
 
 /** Khách thử hàng cùng chị (h8): mời khách quen dùng thử món đang ở cột «Đang thử»; nhận xét hiện cạnh ghi chú thử. */
 export function TestersScreen() {
   const { data, isPending, error, refetch } = useTrialCandidates();
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader sections={KHACH_SECTIONS} active="trial" />
+      <PageHeader sections={KHACH_SECTIONS} active="trial" settings={KHACH_SETTINGS} />
       <TabLinks aria-label="Dùng thử" items={KHACH_TRIAL_TABS} active="testers" />
       {isPending ? (
         <SkeletonList rows={2} />

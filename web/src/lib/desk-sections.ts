@@ -91,22 +91,36 @@ export const SOURCING_SETTINGS_AREA: SettingsArea = {
   ],
 };
 
-/** Nội dung → Cài đặt. */
+/** Nội dung → Cài đặt. «Kênh bán» = mọi kênh khách mua: website (lời giới thiệu) + mạng xã hội + sàn (tài khoản, khoá webhook hộp thư). */
 export const CONTENT_SETTINGS_AREA: SettingsArea = {
   title: "Cài đặt nội dung",
   backHref: "/desk/noi-dung",
   tabs: [
     { href: "/desk/noi-dung/giong", label: "Giọng của chị" },
-    { href: "/desk/noi-dung/mang-xa-hoi", label: "Mạng xã hội", owner: true },
+    { href: "/desk/noi-dung/kenh-ban", label: "Kênh bán" },
   ],
 };
 
-/** Nút bánh răng của Săn hàng / Nội dung: mở tab đầu của cài đặt khu. */
+/** Thẻ một kênh trong Nội dung → Cài đặt → Kênh bán (lối tắt từ Khách, Đơn hàng → Sàn). */
+export const channelSettingsHref = (channel: string) => `/desk/noi-dung/kenh-ban#kenh-${channel}`;
+
+/** Đơn hàng → Cài đặt, theo thứ tự các mục của khu (Tiền về, giao, Tồn kho). Kết nối sàn ở Kênh bán (Nội dung → Cài đặt). */
+export const ORDER_SETTINGS_AREA: SettingsArea = {
+  title: "Cài đặt đơn hàng",
+  backHref: "/desk/don-hang",
+  tabs: [
+    { href: "/desk/don-hang/mau-tin", label: "Mẫu tin" },
+    { href: "/desk/don-hang/nhan-tien", label: "Nhận tiền" },
+    { href: "/desk/don-hang/phi-giao", label: "Giao hàng" },
+    { href: "/desk/don-hang/nguong-ton", label: "Tồn kho" },
+  ],
+};
+
+/** Nút bánh răng của khu: mở tab đầu của cài đặt khu. Khách: kênh nhắn (Facebook, Instagram, Zalo OA) nằm ở Kênh bán. */
 export const SOURCING_SETTINGS = { href: SOURCING_SETTINGS_AREA.tabs[0].href, label: "Cài đặt" };
 export const CONTENT_SETTINGS = { href: CONTENT_SETTINGS_AREA.tabs[0].href, label: "Cài đặt" };
-
-/** Cấu hình của khu Đơn hàng (nút bánh răng): mẫu tin gửi khách. */
-export const ORDER_SETTINGS = { href: "/desk/don-hang/van-hanh?tab=mau-tin", label: "Mẫu tin" };
+export const KHACH_SETTINGS = { href: channelSettingsHref("facebook"), label: "Kênh nhắn" };
+export const ORDER_SETTINGS = { href: ORDER_SETTINGS_AREA.tabs[0].href, label: "Cài đặt" };
 
 /** Mục tầng 1 của Đơn hàng kèm số việc cần xem (khoản tiền, yêu cầu đổi trả). */
 export function orderSections(c?: { payments_to_review?: number; returns_open?: number }): PageSection[] {

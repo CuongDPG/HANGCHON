@@ -9,7 +9,8 @@ import type { SettingsArea, SettingsTab } from "@/lib/desk-sections";
 /**
  * Các tab của Cài đặt chung (theo URL), xếp theo mức chị hay dùng. `owner`: người phụ giúp không thấy.
  * Cài đặt chỉ chung cho cả hệ thống; cấu hình riêng của một khu nằm sau nút bánh răng của khu đó (`*_SETTINGS_AREA`
- * trong `lib/desk-sections.ts`), vd. Nguồn hàng ở Săn hàng → Cài đặt, Mạng xã hội ở Nội dung → Cài đặt.
+ * trong `lib/desk-sections.ts`), vd. Nguồn hàng ở Săn hàng → Cài đặt, Kênh bán (website + mạng xã hội + sàn) ở Nội dung → Cài đặt,
+ * tài khoản nhận tiền, phí giao, ngưỡng tồn ở Đơn hàng → Cài đặt.
  */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { href: "/desk/cai-dat/cua-hang", label: "Cửa hàng" },

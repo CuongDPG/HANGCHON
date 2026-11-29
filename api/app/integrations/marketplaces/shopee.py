@@ -40,7 +40,7 @@ class Driver(MarketplacesDriver):
     supports_deactivate = True
 
     async def _creds(self) -> tuple[str, str, str, str]:
-        """Nội dung → Cài đặt → Mạng xã hội (thẻ Shopee, token tự làm mới) > biến môi trường."""
+        """Nội dung → Cài đặt → Kênh bán (thẻ Shopee, token tự làm mới) > biến môi trường."""
         from app.integrations import channel_config as cc
         from app.integrations.channel_oauth import shopee_access_token
 
