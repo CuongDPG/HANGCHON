@@ -67,21 +67,11 @@ function UtilityRow({
 }) {
   const Icon = item.icon;
   return (
-    <li className="flex items-center border-b border-line last:border-b-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        disabled={loading}
-        aria-pressed={pinned}
-        aria-label={pinned ? `Bỏ ghim «${item.label}»` : `Ghim «${item.label}»`}
-        className="grid size-12 shrink-0 place-items-center text-ink-3 transition-colors hover:text-ink disabled:opacity-50"
-      >
-        <Star className={cn("size-5", pinned && "fill-review text-review")} aria-hidden />
-      </button>
+    <li className="flex items-center gap-2 border-b border-line pr-3 last:border-b-0">
       <Link
         href={item.href}
         aria-current={active ? "page" : undefined}
-        className={cn("flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-3 transition-colors hover:bg-soft-2", active && "text-accent")}
+        className={cn("flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 transition-colors hover:bg-soft-2", active && "text-accent")}
       >
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-md bg-soft text-ink-2", active && "bg-accent-wash text-accent")}>
           <Icon className="size-5" aria-hidden />
@@ -89,6 +79,19 @@ function UtilityRow({
         <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{item.label}</span>
         <ChevronRight className="size-4 shrink-0 text-ink-3" aria-hidden />
       </Link>
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={loading}
+        aria-pressed={pinned}
+        aria-label={pinned ? `Bỏ ghim «${item.label}»` : `Ghim «${item.label}»`}
+        className={cn(
+          "grid size-10 shrink-0 place-items-center rounded-md border transition-colors disabled:opacity-50",
+          pinned ? "border-accent text-accent" : "border-line-strong text-ink-3 hover:text-ink",
+        )}
+      >
+        <Star className={cn("size-5", pinned && "fill-accent")} aria-hidden />
+      </button>
     </li>
   );
 }
