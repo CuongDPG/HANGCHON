@@ -63,7 +63,7 @@ export const SUPPLY_SECTIONS = [
 export const REMINDER_SECTIONS = [
   { key: "today", href: "/desk", label: "Hôm nay" },
   { key: "approvals", href: "/desk/duyet", label: "Chờ duyệt" },
-  { key: "ai", href: "/desk/ai-da-lam", label: "AI đã làm" },
+  { key: "ai", href: "/desk/ai-da-lam", label: "AI làm" },
 ] as const satisfies readonly PageSection[];
 
 export function reminderSections(pending?: number): PageSection[] {

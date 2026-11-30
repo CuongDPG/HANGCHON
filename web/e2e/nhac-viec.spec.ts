@@ -71,13 +71,13 @@ test("Hôm nay chỉ còn số liệu; tab «AI đã làm» có việc AI làm v
     await expect(line.getByRole("link", { name: emptyOne.label, exact: true })).toBeVisible();
   }
   const sections = main(page).getByRole("navigation", { name: "Mục trong khu" });
-  await expect(sections.getByRole("link", { name: "AI đã làm" })).toHaveAttribute("href", "/desk/ai-da-lam");
+  await expect(sections.getByRole("link", { name: "AI làm" })).toHaveAttribute("href", "/desk/ai-da-lam");
   await shot(page, "hom-nay", info.project.name);
   // ô «Việc AI đã làm hôm nay» trỏ về tab mới
   await expect(main(page).getByRole("link", { name: /Việc AI đã làm hôm nay/ })).toHaveAttribute("href", "/desk/ai-da-lam");
 
-  await sections.getByRole("link", { name: "AI đã làm" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "AI đã làm" })).toBeVisible();
+  await sections.getByRole("link", { name: "AI làm" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "AI làm" })).toBeVisible();
   await expect(main(page).getByText(/AI đã tự làm hôm nay · \d+ việc/)).toBeVisible();
   await expect(main(page).getByRole("link", { name: "Xem tất cả →" })).toHaveAttribute("href", "/desk/tro-giup-ai/nhat-ky");
   await expect(main(page).getByRole("listitem").filter({ hasText: /Tự làm|Chị đã duyệt/ }).first()).toBeVisible();

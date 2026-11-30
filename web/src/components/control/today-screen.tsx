@@ -3,7 +3,8 @@
 import { Gauge, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
-import { Button, Card, EmptyState, PageHeader, SectionLabel, Skeleton, StatTile } from "@/components/ui";
+import { Button, Card, EmptyState, PageHeader, Skeleton, StatTile } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { usePendingCount, useToday, type Stat } from "@/lib/api/control";
 import { reminderSections } from "@/lib/desk-sections";
 import { formatNumber, formatVndCompact } from "@/lib/format";
@@ -81,7 +82,7 @@ export function TodayScreen() {
       <section aria-label="Số liệu" className="flex flex-col gap-2">
         {groups.map((g, i) => (
           <Fragment key={g.key}>
-            <SectionLabel className={i ? "mt-1" : undefined}>{g.label}</SectionLabel>
+            <h2 className={cn("text-[13px] font-semibold text-ink-2", i && "mt-1")}>{g.label}</h2>
             <div className={GRID}>
               {g.stats.map((s) => (
                 <StatTile key={s.key} value={statValue(s)} label={s.label} hint={s.hint ?? undefined} href={s.href ?? undefined} fresh={fresh(s)} size="sm" />
