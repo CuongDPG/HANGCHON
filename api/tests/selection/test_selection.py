@@ -123,6 +123,7 @@ async def test_board_filter_by_brief(owner_client: httpx.AsyncClient, monkeypatc
     assert {(b["title"], b["count"]) for b in body["briefs"]} == {("Giá phơi ban công", 2), ("Đồ bếp gọn", 1)}
     assert body["no_brief_count"] == 1
     assert body["counts"]["candidate"] == 2
+    assert all(b["created_at"] for b in body["briefs"])  # ngày tạo để phân biệt đề trùng tên
 
     async def board(brief: str) -> dict:
         r = await owner_client.get(f"{B}/board", params={"brief": brief})
@@ -145,11 +146,12 @@ async def test_board_filter_by_brief(owner_client: httpx.AsyncClient, monkeypatc
 
 async def test_board_hidden_columns_per_user(owner_client: httpx.AsyncClient, helper_client) -> None:
     url = f"{B}/board/prefs"
-    assert (await owner_client.get(url)).json() == {"hidden": []}  # mặc định hiện đủ
+    default = ["candidate", "sample", "trial", "selected", "rejected"]
+    assert (await owner_client.get(url)).json() == {"hidden": [], "order": default}  # mặc định hiện đủ
     r = await owner_client.patch(url, json={"hidden": ["rejected", "sample", "rejected"]})
-    assert r.status_code == 200 and r.json() == {"hidden": ["sample", "rejected"]}  # theo thứ tự cột, bỏ trùng
-    assert (await owner_client.get(url)).json() == {"hidden": ["sample", "rejected"]}
-    assert (await helper_client.get(url)).json() == {"hidden": []}  # riêng từng người
+    assert r.status_code == 200 and r.json()["hidden"] == ["sample", "rejected"]  # theo thứ tự cột, bỏ trùng
+    assert (await owner_client.get(url)).json() == {"hidden": ["sample", "rejected"], "order": default}
+    assert (await helper_client.get(url)).json() == {"hidden": [], "order": default}  # riêng từng người
     assert (await owner_client.patch(url, json={"hidden": ["da_loai"]})).status_code == 422
     # không lộ trong cài đặt chung, không sửa được qua đó
     keys = [s["key"] for s in (await owner_client.get("/api/desk/control/settings")).json()]
@@ -157,7 +159,25 @@ async def test_board_hidden_columns_per_user(owner_client: httpx.AsyncClient, he
     me = (await owner_client.get("/api/desk/auth/me")).json()["id"]
     bypass = await owner_client.patch(f"/api/desk/control/settings/ui.board_hidden.{me}", json={"value": []})
     assert bypass.status_code == 400
-    assert (await owner_client.patch(url, json={"hidden": []})).json() == {"hidden": []}
+    assert (await owner_client.patch(url, json={"hidden": []})).json() == {"hidden": [], "order": default}
+
+
+async def test_board_column_order_per_user(owner_client: httpx.AsyncClient, helper_client) -> None:
+    url = f"{B}/board/prefs"
+    await owner_client.patch(url, json={"hidden": ["rejected"]})
+    # «Đã chọn» ngay sau «Ứng viên»; cột thiếu nối cuối theo mặc định; cột thu gọn giữ nguyên
+    r = await owner_client.patch(url, json={"order": ["candidate", "selected"]})
+    order = ["candidate", "selected", "sample", "trial", "rejected"]
+    assert r.status_code == 200 and r.json() == {"hidden": ["rejected"], "order": order}
+    assert (await owner_client.get(url)).json()["order"] == order
+    assert (await helper_client.get(url)).json()["order"][1] == "sample"  # riêng từng người
+    assert (await owner_client.patch(url, json={"order": ["da_chon"]})).status_code == 422
+    # chỉ là thứ tự hiển thị: chuyển cột vẫn theo luồng cũ, bàn chọn vẫn đủ 5 cột
+    c = await make_candidate("Móc dán tường")
+    assert (await _stage(owner_client, c.id, "trial")).status_code == 200
+    assert set((await owner_client.get(f"{B}/board")).json()["columns"]) == set(order)
+    r = await owner_client.patch(url, json={"order": []})  # về mặc định
+    assert r.json() == {"hidden": ["rejected"], "order": ["candidate", "sample", "trial", "selected", "rejected"]}
 
 
 async def test_helper_cannot_decide(helper_client: httpx.AsyncClient) -> None:

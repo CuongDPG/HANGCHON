@@ -312,12 +312,12 @@ async def board(
         counts[stage.value] = int(n)
     # các đề đang có món trên bàn (để chọn lọc), luôn tính trên cả bàn
     briefs = [
-        {"id": bid, "title": title, "count": int(n)}
-        for bid, title, n in await db.execute(
-            select(SourcingBrief.id, SourcingBrief.title, func.count())
+        {"id": bid, "title": title, "created_at": created, "count": int(n)}
+        for bid, title, created, n in await db.execute(
+            select(SourcingBrief.id, SourcingBrief.title, SourcingBrief.created_at, func.count())
             .join(Candidate, Candidate.brief_id == SourcingBrief.id)
             .where(Candidate.is_archived.is_(False))
-            .group_by(SourcingBrief.id, SourcingBrief.title)
+            .group_by(SourcingBrief.id, SourcingBrief.title, SourcingBrief.created_at)
             .order_by(func.max(Candidate.created_at).desc())
         )
     ]
@@ -341,18 +341,34 @@ async def board(
     }
 
 
-# Cột Bàn chọn chị thu gọn — riêng từng người (`ui.board_hidden.<user_id>`); khoá lạ bị bỏ khi đọc.
+# Cách bày Bàn chọn — riêng từng người: cột chị thu gọn (`ui.board_hidden.<user_id>`) và thứ tự cột
+# (`ui.board_order.<user_id>`). Chỉ là thứ tự hiển thị, không đổi ý nghĩa/luồng chuyển cột. Khoá lạ bị bỏ khi đọc.
 BOARD_HIDDEN_PREF = "board_hidden"
+BOARD_ORDER_PREF = "board_order"
+
+
+def _stage_order(order: list[str] | None) -> list[str]:
+    """Thứ tự cột đầy đủ: cột chị xếp trước, cột thiếu nối cuối theo thứ tự mặc định."""
+    head = list(dict.fromkeys(s for s in order or [] if s in STAGES))
+    return head + [s for s in STAGES if s not in head]
 
 
 async def board_prefs(db: AsyncSession, user: User) -> dict[str, list[str]]:
     v = await control.get_user_pref(db, user, BOARD_HIDDEN_PREF)
     hidden = v if isinstance(v, list) else []
-    return {"hidden": [s for s in STAGES if s in hidden]}
+    o = await control.get_user_pref(db, user, BOARD_ORDER_PREF)
+    return {"hidden": [s for s in STAGES if s in hidden], "order": _stage_order(o if isinstance(o, list) else None)}
 
 
-async def set_board_prefs(db: AsyncSession, user: User, hidden: list[str]) -> dict[str, list[str]]:
-    await control.set_user_pref(db, user, BOARD_HIDDEN_PREF, [s for s in STAGES if s in hidden] or None)
+async def set_board_prefs(
+    db: AsyncSession, user: User, hidden: list[str] | None, order: list[str] | None
+) -> dict[str, list[str]]:
+    """Trường None = giữ nguyên; `order` rỗng (hoặc trùng mặc định) = về thứ tự mặc định."""
+    if hidden is not None:
+        await control.set_user_pref(db, user, BOARD_HIDDEN_PREF, [s for s in STAGES if s in hidden] or None)
+    if order is not None:
+        full = _stage_order(order)
+        await control.set_user_pref(db, user, BOARD_ORDER_PREF, None if full == STAGES else full)
     return await board_prefs(db, user)
 
 

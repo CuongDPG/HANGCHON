@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Columns3, FoldHorizontal, Mic, Stamp } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Columns3, FoldHorizontal, Mic, Stamp } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type DragEvent } from "react";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { Menu, MENU_ITEM } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
+import { formatDate, formatDayMonth } from "@/lib/format";
 import { useUrlParam } from "@/lib/use-url-param";
 import { SELECTION_SETTINGS } from "@/lib/desk-sections";
 import {
@@ -60,12 +61,18 @@ const EMPTY: Record<Stage, string> = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Lựa chọn bộ lọc «Đề tìm»: tất cả · từng đề đang có món trên bàn · không thuộc đề. */
+/** Ngày tạo đề để phân biệt đề trùng tên: «12/11», khác năm nay thì «12/11/2025». */
+function briefDate(iso: string): string {
+  const d = formatDate(iso);
+  return d.endsWith(`/${formatDate(new Date()).slice(-4)}`) ? formatDayMonth(iso) : d;
+}
+
+/** Lựa chọn bộ lọc «Đề tìm»: tất cả · từng đề đang có món trên bàn («tên · ngày tạo (số món)») · không thuộc đề. */
 function briefOptions(data: Board, de: string): SelectOption[] {
-  const short = (t: string) => (t.length > 32 ? `${t.slice(0, 31)}…` : t);
+  const short = (t: string) => (t.length > 28 ? `${t.slice(0, 27)}…` : t);
   const opts: SelectOption[] = [
     { value: "", label: "Tất cả đề" },
-    ...data.briefs.map((b) => ({ value: b.id, label: `${short(b.title)} (${b.count})` })),
+    ...data.briefs.map((b) => ({ value: b.id, label: `${short(b.title)} · ${briefDate(b.created_at)} (${b.count})` })),
   ];
   if (de && de !== "none" && !data.briefs.some((b) => b.id === de)) opts.push({ value: de, label: "Đề đang chọn (0)" });
   if (data.no_brief_count || de === "none") opts.push({ value: "none", label: `Không thuộc đề (${data.no_brief_count})` });
@@ -85,13 +92,16 @@ export function BoardScreen() {
   const de = deParam === "none" || UUID_RE.test(deParam) ? deParam : "";
   const { data, isPending, error, refetch } = useBoard(undefined, sort, de || undefined);
   // cột chị thu gọn (riêng từng người, lưu ở máy chủ); đang tải thì vẽ đủ cột
-  const hidden = new Set<Stage>(useBoardPrefs()?.hidden ?? []);
+  const prefs = useBoardPrefs();
+  const hidden = new Set<Stage>(prefs?.hidden ?? []);
+  // thứ tự cột chị xếp (chỉ là cách bày, cột vẫn là các bước cũ); cột lạ bỏ, cột thiếu nối cuối
+  const order: Stage[] = [...new Set([...(prefs?.order ?? []).filter((s) => STAGES.includes(s)), ...STAGES])];
   const savePrefs = useSaveBoardPrefs();
-  const visibleStages = STAGES.filter((s) => !hidden.has(s));
+  const visibleStages = order.filter((s) => !hidden.has(s));
   const tabWanted: Stage = tabParam && STAGES.includes(tabParam) ? tabParam : "trial";
   // điện thoại: cột thu gọn không có tab; mở thẳng bằng ?tab= thì vẫn hiện
   const tab: Stage = !hidden.has(tabWanted) || tabParam === tabWanted ? tabWanted : (visibleStages[0] ?? tabWanted);
-  const tabStages = STAGES.filter((s) => !hidden.has(s) || s === tab);
+  const tabStages = order.filter((s) => !hidden.has(s) || s === tab);
   const move = useMoveStage();
   const [rejecting, setRejecting] = useState<BoardCard | null>(null);
   const [selectedDecision, setSelectedDecision] = useState<Decision | null>(null);
@@ -121,9 +131,18 @@ export function BoardScreen() {
     savePrefs.mutate({ hidden: STAGES.filter((x) => (x === s ? hide : hidden.has(x))) });
     // điện thoại: đang ở tab vừa thu gọn thì sang cột kế còn hiện (máy tính không dùng ?tab)
     if (hide && s === tab && window.matchMedia("(max-width: 767px)").matches) {
-      const next = STAGES.find((x) => x !== s && !hidden.has(x));
+      const next = order.find((x) => x !== s && !hidden.has(x));
       if (next) setTab(next);
     }
+  }
+
+  function moveColumn(s: Stage, delta: -1 | 1) {
+    const i = order.indexOf(s);
+    const j = i + delta;
+    if (j < 0 || j >= order.length) return;
+    const next = [...order];
+    [next[i], next[j]] = [next[j], next[i]];
+    savePrefs.mutate({ order: next });
   }
 
   function setSort(s: BoardSort) {
@@ -231,7 +250,14 @@ export function BoardScreen() {
         <Toolbar
           end={
             <>
-              <ColumnsMenu hidden={hidden} counts={data.counts} onToggle={toggleColumn} />
+              <ColumnsMenu
+                order={order}
+                hidden={hidden}
+                counts={data.counts}
+                onToggle={toggleColumn}
+                onMove={moveColumn}
+                onReset={() => savePrefs.mutate({ order: [] })}
+              />
               <InlineSelect
                 appearance="inline"
                 align="end"
@@ -276,7 +302,7 @@ export function BoardScreen() {
           {/* Máy tính: kanban kéo thả */}
           <div className="-mx-4 overflow-x-auto px-4 max-md:hidden md:mx-0 md:px-0">
             <div className="flex gap-2">
-              {STAGES.map((s) => {
+              {order.map((s) => {
                 const page = pageOf(data.columns[s], shownOf(s), data.counts[s]);
                 if (hidden.has(s)) {
                   // cột thu gọn: dải dọc hẹp còn tên + số, bấm để mở lại; vẫn thả thẻ vào được
@@ -399,8 +425,41 @@ export function BoardScreen() {
   );
 }
 
-/** Menu «Cột»: hiện/thu gọn từng cột của bàn chọn (đánh dấu = đang hiện). */
-function ColumnsMenu({ hidden, counts, onToggle }: { hidden: Set<Stage>; counts: Record<Stage, number>; onToggle: (s: Stage) => void }) {
+/** Menu «Cột»: hiện/thu gọn từng cột (đánh dấu = đang hiện) và xếp thứ tự cột bằng mũi tên lên/xuống. */
+function ColumnsMenu({
+  order,
+  hidden,
+  counts,
+  onToggle,
+  onMove,
+  onReset,
+}: {
+  order: Stage[];
+  hidden: Set<Stage>;
+  counts: Record<Stage, number>;
+  onToggle: (s: Stage) => void;
+  onMove: (s: Stage, delta: -1 | 1) => void;
+  onReset: () => void;
+}) {
+  const isDefault = order.every((s, i) => s === STAGES[i]);
+  const arrow = (s: Stage, delta: -1 | 1, edge: boolean) => (
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      // ở mép: không tắt hẳn (giữ tiêu điểm bàn phím trên nút vừa bấm), chỉ báo không dùng được
+      aria-disabled={edge || undefined}
+      aria-label={`Đưa «${STAGE_LABELS[s]}» ${delta < 0 ? "lên" : "xuống"}`}
+      title={delta < 0 ? "Lên" : "Xuống"}
+      onClick={(e) => {
+        e.stopPropagation(); // không đóng menu, để xếp tiếp
+        if (!edge) onMove(s, delta);
+      }}
+      className="grid size-8 shrink-0 place-items-center rounded-md text-ink-2 outline-none hover:bg-soft-2 focus-visible:bg-soft-2 aria-disabled:opacity-30 [&_svg]:size-4"
+    >
+      {delta < 0 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
+    </button>
+  );
   return (
     <Menu
       label="Hiện cột"
@@ -418,21 +477,28 @@ function ColumnsMenu({ hidden, counts, onToggle }: { hidden: Set<Stage>; counts:
         </span>
       )}
     >
-      {STAGES.map((s) => (
-        <button
-          key={s}
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={!hidden.has(s)}
-          tabIndex={-1}
-          onClick={() => onToggle(s)}
-          className={MENU_ITEM}
-        >
-          <Check className={cn("text-accent!", hidden.has(s) && "invisible")} aria-hidden />
-          <span className="flex-1">{STAGE_LABELS[s]}</span>
-          <span className="text-[13px] text-ink-2 tabular-nums">{counts[s]}</span>
-        </button>
+      {order.map((s, i) => (
+        <div key={s} role="none" className="flex items-center gap-0.5">
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={!hidden.has(s)}
+            tabIndex={-1}
+            onClick={() => onToggle(s)}
+            className={cn(MENU_ITEM, "min-w-0 flex-1")}
+          >
+            <Check className={cn("text-accent!", hidden.has(s) && "invisible")} aria-hidden />
+            <span className="flex-1">{STAGE_LABELS[s]}</span>
+            <span className="text-[13px] text-ink-2 tabular-nums">{counts[s]}</span>
+          </button>
+          {arrow(s, -1, i === 0)}
+          {arrow(s, 1, i === order.length - 1)}
+        </div>
       ))}
+      <div role="separator" className="my-1 border-t border-line" />
+      <button type="button" role="menuitem" tabIndex={-1} disabled={isDefault} onClick={onReset} className={MENU_ITEM}>
+        Về mặc định
+      </button>
     </Menu>
   );
 }

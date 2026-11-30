@@ -46,7 +46,7 @@ export type BoardCard = {
 };
 
 /** Đề tìm đang có món trên bàn (bộ lọc «Đề tìm»). */
-export type BoardBrief = { id: string; title: string; count: number };
+export type BoardBrief = { id: string; title: string; created_at: string; count: number };
 
 export type Board = {
   trial_days: number;
@@ -196,7 +196,8 @@ export function useBoard(q?: string, sort: BoardSortParam = "manual", brief?: st
 /* ---------- cột chị thu gọn (riêng từng người, lưu ở máy chủ) ---------- */
 
 const boardPrefsKey = ["selection-prefs", "board"] as const;
-export type BoardPrefs = { hidden: Stage[] };
+/** `hidden`: cột thu gọn; `order`: thứ tự hiển thị cột (luôn đủ 5, chỉ là cách bày — không đổi luồng chuyển cột). */
+export type BoardPrefs = { hidden: Stage[]; order: Stage[] };
 
 /** Cột đang thu gọn; `undefined` = đang tải (vẽ đủ cột). */
 export function useBoardPrefs() {
@@ -208,15 +209,19 @@ export function useBoardPrefs() {
   }).data;
 }
 
-/** Lưu danh sách cột thu gọn. Đổi ngay trên giao diện, lỗi thì trả lại như cũ. */
+/** Lưu cột thu gọn và/hoặc thứ tự cột (`order: []` = về mặc định). Đổi ngay trên giao diện, lỗi thì trả lại như cũ. */
 export function useSaveBoardPrefs() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (prefs: BoardPrefs) => api.patch<BoardPrefs>(`${B}/board/prefs`, prefs),
-    onMutate: async (prefs) => {
+    mutationFn: (patch: Partial<BoardPrefs>) => api.patch<BoardPrefs>(`${B}/board/prefs`, patch),
+    scope: { id: "board-prefs" }, // bấm liền tay (xếp cột) thì gửi lần lượt, không chồng lên nhau
+    onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: boardPrefsKey });
       const prev = qc.getQueryData<BoardPrefs>(boardPrefsKey);
-      qc.setQueryData<BoardPrefs>(boardPrefsKey, prefs);
+      qc.setQueryData<BoardPrefs>(boardPrefsKey, {
+        hidden: patch.hidden ?? prev?.hidden ?? [],
+        order: patch.order ? (patch.order.length ? patch.order : [...STAGES]) : (prev?.order ?? [...STAGES]),
+      });
       return { prev };
     },
     onError: (_e, _v, ctx) => qc.setQueryData(boardPrefsKey, ctx?.prev),

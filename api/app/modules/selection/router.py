@@ -30,6 +30,7 @@ from app.modules.selection.schemas import (
     BoardCard,
     BoardOut,
     BoardPrefs,
+    BoardPrefsIn,
     CandidateDetail,
     CategoryLite,
     DecisionView,
@@ -153,14 +154,18 @@ async def get_board(
     return await service.board(db, q, sort, brief)
 
 
-@router.get("/board/prefs", response_model=BoardPrefs, summary="Cột Bàn chọn đang thu gọn (riêng từng người)")
+@router.get(
+    "/board/prefs", response_model=BoardPrefs, summary="Cột Bàn chọn đang thu gọn + thứ tự cột (riêng từng người)"
+)
 async def get_board_prefs(user: CurrentUser, db: DbSession) -> dict:
     return await service.board_prefs(db, user)
 
 
-@router.patch("/board/prefs", response_model=BoardPrefs, summary="Thu gọn / mở cột Bàn chọn (riêng từng người)")
-async def update_board_prefs(body: BoardPrefs, user: CurrentUser, db: DbSession) -> dict:
-    return await service.set_board_prefs(db, user, list(body.hidden))
+@router.patch(
+    "/board/prefs", response_model=BoardPrefs, summary="Thu gọn / mở / xếp thứ tự cột Bàn chọn (riêng từng người)"
+)
+async def update_board_prefs(body: BoardPrefsIn, user: CurrentUser, db: DbSession) -> dict:
+    return await service.set_board_prefs(db, user, body.hidden, body.order)
 
 
 @router.get("/settings", response_model=SelectionSettings)

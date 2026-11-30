@@ -170,6 +170,7 @@ class BoardBrief(BaseModel):
 
     id: uuid.UUID
     title: str
+    created_at: datetime
     count: int
 
 
@@ -181,10 +182,20 @@ class BoardOut(BaseModel):
     no_brief_count: int = 0
 
 
-class BoardPrefs(BaseModel):
-    """Cột chị thu gọn trên Bàn chọn (riêng từng người); rỗng = hiện đủ."""
+class BoardPrefsIn(BaseModel):
+    """Cách bày Bàn chọn (riêng từng người); trường bỏ trống = giữ nguyên.
 
-    hidden: list[StageName] = Field(default_factory=list, max_length=5)
+    `hidden`: cột thu gọn (rỗng = hiện đủ). `order`: thứ tự hiển thị cột — chỉ là cách bày, không đổi luồng chuyển cột;
+    cột thiếu nối cuối theo thứ tự mặc định, rỗng = về mặc định.
+    """
+
+    hidden: list[StageName] | None = Field(default=None, max_length=5)
+    order: list[StageName] | None = Field(default=None, max_length=5)
+
+
+class BoardPrefs(BaseModel):
+    hidden: list[StageName]
+    order: list[StageName]  # luôn đủ 5 cột
 
 
 class TrialNoteView(TrialNoteOut):

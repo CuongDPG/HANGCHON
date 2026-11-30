@@ -194,3 +194,34 @@ test("thu gọn cột «Đã loại»: tải lại vẫn gọn, bấm dải dọ
     await page.request.patch("/api/desk/selection/board/prefs", { data: { hidden: [] } });
   }
 });
+
+test("xếp thứ tự cột trong menu «Cột»: tải lại vẫn giữ, «Về mặc định» trả lại", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Kanban chỉ có trên máy tính");
+  test.skip(!(await login(page.request)), "API chưa chạy hoặc chưa có dữ liệu mẫu");
+  await page.request.patch("/api/desk/selection/board/prefs", { data: { hidden: [], order: [] } });
+  const DEFAULT = ["Ứng viên", "Mua mẫu", "Đang thử", "Đã chọn", "Đã loại"];
+  try {
+    await page.goto("/desk/ban-chon");
+    const main = page.getByRole("main");
+    const columns = () => main.locator("section[aria-label]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    await expect.poll(columns).toEqual(DEFAULT);
+
+    await main.getByRole("button", { name: "Hiện cột" }).click();
+    const up = page.getByRole("menuitem", { name: "Đưa «Đã chọn» lên" });
+    await up.click();
+    await expect(up).toBeFocused(); // menu vẫn mở, tiêu điểm ở nút vừa bấm → bấm tiếp bằng bàn phím
+    const saved = page.waitForResponse((r) => r.url().includes("/selection/board/prefs") && r.request().method() === "PATCH");
+    await page.keyboard.press("Enter");
+    await saved;
+    await expect.poll(columns).toEqual(["Ứng viên", "Đã chọn", "Mua mẫu", "Đang thử", "Đã loại"]);
+    await page.keyboard.press("Escape");
+
+    await page.reload();
+    await expect.poll(columns).toEqual(["Ứng viên", "Đã chọn", "Mua mẫu", "Đang thử", "Đã loại"]);
+    await main.getByRole("button", { name: "Hiện cột" }).click();
+    await page.getByRole("menuitem", { name: "Về mặc định" }).click();
+    await expect.poll(columns).toEqual(DEFAULT);
+  } finally {
+    await page.request.patch("/api/desk/selection/board/prefs", { data: { hidden: [], order: [] } });
+  }
+});
