@@ -133,6 +133,7 @@ const DESK = (i: Ids) => [
   i.supplier && `/desk/nhap-hang/ncc/${i.supplier}`,
   "/desk/nhap-hang/cai-dat",
   "/desk/duyet",
+  "/desk/ai-da-lam",
   "/desk/tro-giup-ai",
   "/desk/tro-giup-ai/chi-phi",
   "/desk/tro-giup-ai/nhat-ky",

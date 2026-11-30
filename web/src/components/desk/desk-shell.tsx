@@ -3,7 +3,7 @@
 import { Grid2x2, RotateCw, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import { useNavPrefs, useSession } from "@/lib/api/auth";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { DESK_PUBLIC_ROUTES, UTILITIES_HREF, findDeskNav, pinnedNav } from "@/lib/desk-nav";
 import { CommandProvider } from "./command-sheet";
 import { DESK_FRAME, DeskTopBar } from "./desk-topbar";
+import { SeenTracker } from "./seen-tracker";
 
 /**
  * Khung bàn làm việc: chặn khi chưa đăng nhập, điều hướng dưới (điện thoại) / hàng menu trên (máy tính), nút «Nói với AI»
@@ -69,6 +70,9 @@ export function DeskShell({ children }: { children: ReactNode }) {
           </div>
         </main>
         <DeskTabBar activeKey={active?.key} pins={prefs?.pins} order={prefs?.order} />
+        <Suspense fallback={null}>
+          <SeenTracker enabled={ready} />
+        </Suspense>
       </CommandProvider>
     </div>
   );

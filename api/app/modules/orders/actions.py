@@ -255,10 +255,18 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     waiting = await db.scalar(select(func.count()).where(Order.status == OrderStatus.PENDING_PAYMENT))
     to_ship = await db.scalar(select(func.count()).where(Order.status == OrderStatus.READY_TO_SHIP))
     return [
-        control.Stat(key="orders.new_today", label="Đơn mới hôm nay", value=int(new or 0), href="/desk/don-hang", order=11),
-        control.Stat(key="orders.cash_today", label="Tiền về hôm nay", value=int(cash or 0), format="vnd", href="/desk/don-hang/van-hanh", order=12),
-        control.Stat(key="orders.waiting_payment", label="Đơn chờ chuyển khoản", value=int(waiting or 0), href="/desk/don-hang?nhom=cho_thanh_toan", order=13),
-        control.Stat(key="orders.to_ship", label="Đơn chờ giao", value=int(to_ship or 0), href="/desk/don-hang?nhom=cho_giao", order=14),
+        control.Stat(key="orders.new_today", label="Đơn mới hôm nay", value=int(new or 0), href="/desk/don-hang", order=11,
+                     seen="orders", new_q=lambda since: select(func.count()).where(
+                         Order.placed_at > since, Order.status.not_in((OrderStatus.DRAFT, OrderStatus.CANCELLED)))),
+        control.Stat(key="orders.cash_today", label="Tiền về hôm nay", value=int(cash or 0), format="vnd", href="/desk/don-hang/van-hanh?tab=tien", order=12,
+                     seen="cash", new_q=lambda since: select(func.count()).where(
+                         Payment.direction == PaymentDirection.IN, Payment.status == PaymentStatus.MATCHED, Payment.received_at > since)),
+        control.Stat(key="orders.waiting_payment", label="Đơn chờ chuyển khoản", value=int(waiting or 0), href="/desk/don-hang?nhom=cho_thanh_toan", order=13,
+                     seen="orders", new_q=lambda since: select(func.count()).where(
+                         Order.status == OrderStatus.PENDING_PAYMENT, Order.created_at > since)),
+        control.Stat(key="orders.to_ship", label="Đơn chờ giao", value=int(to_ship or 0), href="/desk/don-hang?nhom=cho_giao", order=14,
+                     seen="orders", new_q=lambda since: select(func.count()).where(
+                         Order.status == OrderStatus.READY_TO_SHIP, Order.updated_at > since)),
     ]  # fmt: skip
 
 

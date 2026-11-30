@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import ValidationError
@@ -757,7 +758,43 @@ async def collect_stats(db: AsyncSession) -> list[Stat]:
     return sorted(stats, key=lambda s: s.order)
 
 
-async def today(db: AsyncSession, *, limit: int = 10) -> dict[str, Any]:
+# «Mới từ lần chị mở» của từng ô số liệu: mốc lưu theo từng người (`ui.seen.<nơi xem>.<user_id>`, giờ UTC ISO),
+# web đặt mốc khi trang đích mở (POST /control/seen/{seen}). Chưa mở bao giờ → tính từ đầu ngày hôm nay.
+SEEN_PREF = "seen"
+
+
+async def mark_seen(db: AsyncSession, user: User, seen: str) -> None:
+    await set_user_pref(db, user, f"{SEEN_PREF}.{seen}", now_utc().isoformat())
+
+
+async def seen_marks(db: AsyncSession, user: User, seens: set[str]) -> dict[str, datetime]:
+    keys = {f"{UI_PREF_PREFIX}{SEEN_PREF}.{s}.{user.id}": s for s in seens}
+    rows = (await db.execute(select(AppSetting).where(AppSetting.key.in_(keys)))).scalars() if keys else []
+    out: dict[str, datetime] = {}
+    for row in rows:
+        try:
+            out[keys[row.key]] = datetime.fromisoformat(str(row.value))
+        except ValueError:
+            continue
+    return out
+
+
+async def fill_new(db: AsyncSession, user: User, stats: list[Stat]) -> list[Stat]:
+    """Điền `new` cho ô có `seen` + `new_q`. Một câu đếm lỗi chỉ làm ô đó mất dấu «mới»."""
+    marks = await seen_marks(db, user, {s.seen for s in stats if s.seen and s.new_q})
+    default = local_day_bounds_utc()[0]
+    for s in stats:
+        if not (s.seen and s.new_q):
+            continue
+        try:
+            async with db.begin_nested():
+                s.new = int(await db.scalar(s.new_q(marks.get(s.seen, default))) or 0)
+        except Exception:
+            log.exception("Đếm «mới» của ô «%s» lỗi", s.key)
+    return stats
+
+
+async def today(db: AsyncSession, *, user: User | None = None, limit: int = 10) -> dict[str, Any]:
     start, end = local_day_bounds_utc()
     pending_q = select(ApprovalItem).where(ApprovalItem.status == ApprovalStatus.PENDING)
     pending_total = (await db.execute(select(func.count()).select_from(pending_q.subquery()))).scalar_one()
@@ -777,6 +814,7 @@ async def today(db: AsyncSession, *, limit: int = 10) -> dict[str, Any]:
     ).all()
     groups = [{"action": a, "label": ACTIONS[a].label if a in ACTIONS else a, "count": int(n)} for a, n in auto_rows]
     spent, budget = await monthly_spend_vnd(), await monthly_budget_vnd()
+    stats = await collect_stats(db)
     return {
         "date": local_today(),
         "pending": {"total": pending_total, "items": list(pending)},
@@ -786,7 +824,7 @@ async def today(db: AsyncSession, *, limit: int = 10) -> dict[str, Any]:
             "auto_total": sum(g["count"] for g in groups),
             "groups": groups,
         },
-        "stats": await collect_stats(db),
+        "stats": await fill_new(db, user, stats) if user else stats,
         "ai_cost": {
             "month": month_key(),
             "spent_vnd": spent,

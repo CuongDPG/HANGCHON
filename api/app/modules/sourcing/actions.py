@@ -241,17 +241,14 @@ async def _stats(db) -> list[control.Stat]:
     demand = (await db.execute(select(func.count()).where(DemandSignal.status == DemandStatus.OPEN))).scalar_one()
     briefs = (await db.execute(select(func.count()).where(SourcingBrief.status == BriefStatus.ACTIVE))).scalar_one()
     return [
-        control.Stat(
-            key="sourcing.new_candidates", label="Ứng viên mới 7 ngày", value=int(new), href="/desk/san-hang", order=40
-        ),
-        control.Stat(
-            key="sourcing.active_briefs", label="Đề đang chạy", value=int(briefs), href="/desk/san-hang", order=41
-        ),
-        control.Stat(
-            key="sourcing.open_demand",
-            label="Nhu cầu khách",
-            value=int(demand),
-            href="/desk/san-hang?tab=khach-hoi",
-            order=42,
-        ),
-    ]
+        control.Stat(key="sourcing.new_candidates", label="Ứng viên mới 7 ngày", value=int(new), href="/desk/san-hang",
+                     order=40, seen="sourcing",
+                     new_q=lambda since: select(func.count()).where(Candidate.created_at > since)),
+        control.Stat(key="sourcing.active_briefs", label="Đề đang chạy", value=int(briefs), href="/desk/san-hang",
+                     order=41, seen="sourcing", new_q=lambda since: select(func.count()).where(
+                         SourcingBrief.status == BriefStatus.ACTIVE, SourcingBrief.created_at > since)),
+        control.Stat(key="sourcing.open_demand", label="Nhu cầu khách", value=int(demand),
+                     href="/desk/san-hang?tab=khach-hoi", order=42, seen="sourcing",
+                     new_q=lambda since: select(func.count()).where(
+                         DemandSignal.status == DemandStatus.OPEN, DemandSignal.created_at > since)),
+    ]  # fmt: skip

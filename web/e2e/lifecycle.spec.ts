@@ -272,7 +272,7 @@ test("một món hàng từ đề tìm tới đánh giá của khách", async ({
   await page.goto("/desk");
   const pendingShown = ((await (await shown).json()) as Today).pending.total;
   await expect(main.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
-  await expect(main.getByRole("heading", { level: 2, name: new RegExp(`^${pendingShown} việc chờ chị`) })).toBeVisible();
+  await expect(main.getByRole("link", { name: /Việc chờ chị/ })).toContainText(String(pendingShown));
   // nhật ký AI hôm nay: trang đầu chỉ 20 việc mới nhất, các bài song song (và chính bài này sau khi đăng) đẩy bài đăng
   // xuống trang sau → lọc theo việc «Đăng bài lên mạng xã hội» và tìm đúng bài Facebook của món này
   await page.goto(`/desk/tro-giup-ai/nhat-ky?ngay=hom-nay&action=content.publish_post`);

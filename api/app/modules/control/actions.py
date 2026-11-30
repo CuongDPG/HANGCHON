@@ -110,9 +110,17 @@ async def _control_stats(db: AsyncSession) -> list[Stat]:
         await db.execute(select(func.count()).where(AIActivity.created_at >= start, AIActivity.created_at < end))
     ).scalar_one()
     return [
-        Stat(key="control.pending", label="Việc chờ chị", value=pending, order=1),
-        Stat(key="control.ai_done_today", label="Việc AI đã làm hôm nay", value=done, order=2),
-    ]
+        Stat(
+            key="control.pending", label="Việc chờ chị", value=pending, href="/desk/duyet", order=1, seen="approvals",
+            new_q=lambda since: select(func.count()).where(
+                ApprovalItem.status == ApprovalStatus.PENDING, ApprovalItem.created_at > since
+            ),
+        ),
+        Stat(
+            key="control.ai_done_today", label="Việc AI đã làm hôm nay", value=done, href="/desk/ai-da-lam", order=2,
+            seen="ai", new_q=lambda since: select(func.count()).where(AIActivity.created_at > since),
+        ),
+    ]  # fmt: skip
 
 
 # ---- lệnh bằng lời -----------------------------------------------------------------------------------------------

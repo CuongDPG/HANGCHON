@@ -160,7 +160,9 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
         )
     ).scalar_one()
     return [control.Stat(key="crm.reorder_due", label="Khách sắp hết đồ", value=due, href="/desk/khach/nhac-mua-lai",
-                         order=30)]  # fmt: skip
+                         order=30, seen="reorder", new_q=lambda since: select(func.count()).where(
+                             ReorderReminder.status == ReminderStatus.SCHEDULED, ReorderReminder.due_on <= local_today(),
+                             ReorderReminder.due_on > since.astimezone(VN_TZ).date()))]  # fmt: skip
 
 
 # ---- lệnh bằng lời (i6) ------------------------------------------------------------------------------------------

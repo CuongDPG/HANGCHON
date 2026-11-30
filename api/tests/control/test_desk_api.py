@@ -122,6 +122,60 @@ async def test_today_groups_auto_work(actions: list, owner_client: httpx.AsyncCl
     assert body["ai_done"]["items"][0]["action_label"]
 
 
+def _stat(body: dict, key: str) -> dict:
+    return next(s for s in body["stats"] if s["key"] == key)
+
+
+async def test_today_new_since_seen(
+    actions: list, owner_client: httpx.AsyncClient, helper_client: httpx.AsyncClient
+) -> None:
+    await _propose("t.post", 2)
+    await _propose("t.reply", 1)
+    body = (await owner_client.get("/api/desk/control/today")).json()
+    pending = _stat(body, "control.pending")
+    # chưa mở bao giờ → tính từ đầu ngày; câu đếm không lộ ra JSON
+    assert pending["href"] == "/desk/duyet" and pending["seen"] == "approvals" and pending["new"] == 2
+    assert "new_q" not in pending
+    ai = _stat(body, "control.ai_done_today")
+    assert ai["href"] == "/desk/ai-da-lam" and ai["new"] == 1
+
+    assert (await owner_client.post("/api/desk/control/seen/approvals")).status_code == 204
+    body = (await owner_client.get("/api/desk/control/today")).json()
+    assert _stat(body, "control.pending")["new"] == 0
+    assert _stat(body, "control.ai_done_today")["new"] == 1  # mốc riêng từng nơi xem
+
+    await _propose("t.post", 1)
+    assert _stat((await owner_client.get("/api/desk/control/today")).json(), "control.pending")["new"] == 1
+    # mốc riêng từng người: người phụ chưa mở Chờ duyệt
+    assert _stat((await helper_client.get("/api/desk/control/today")).json(), "control.pending")["new"] == 3
+
+    assert (await owner_client.post("/api/desk/control/seen/Bad.Key")).status_code == 422
+
+
+async def test_today_every_tile_has_destination_and_new_count(owner_client: httpx.AsyncClient) -> None:
+    """Mọi ô của các module đều trỏ tới nơi xem, và câu đếm «mới» của ô chạy được (không rơi vào nhánh lỗi)."""
+    stats = (await owner_client.get("/api/desk/control/today")).json()["stats"]
+    assert len(stats) >= 15
+    assert [s["key"] for s in stats if not s["href"]] == []
+    missing = {s["key"] for s in stats if s["seen"] and s["new"] is None}
+    assert missing == set()
+    assert {s["key"] for s in stats if not s["seen"]} <= {"supply.missing_docs"}
+
+
+async def test_today_new_count_error_keeps_tile(owner_client: httpx.AsyncClient) -> None:
+    def boom(since: Any) -> Any:
+        raise RuntimeError("hỏng")
+
+    @control.stat_provider("t.stats")
+    async def _s(db: Any) -> list[control.Stat]:
+        return [control.Stat(key="t.broken", label="Ô hỏng", value=1, seen="t", new_q=boom),
+                control.Stat(key="t.plain", label="Ô thường", value=2)]  # fmt: skip
+
+    body = (await owner_client.get("/api/desk/control/today")).json()
+    assert _stat(body, "t.broken")["new"] is None and _stat(body, "t.broken")["value"] == 1
+    assert _stat(body, "t.plain")["new"] is None and _stat(body, "t.plain")["new_dot"] is False
+
+
 async def test_activity_date_filter(actions: list, owner_client: httpx.AsyncClient) -> None:
     await _propose("t.reply", 2)
     async with SessionLocal() as db:

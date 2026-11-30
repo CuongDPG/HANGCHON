@@ -127,4 +127,11 @@ async def _ack(ctx: control.ActionContext) -> control.HandlerResult:
 @control.stat_provider("inbox.waiting", order=20)
 async def _stats(db: AsyncSession) -> list[control.Stat]:
     waiting = (await db.execute(select(func.count()).where(Thread.status == ThreadStatus.NEEDS_OWNER))).scalar_one()
-    return [control.Stat(key="inbox.waiting", label="Tin chờ chị", value=waiting, href="/desk/khach", order=5)]
+    return [
+        control.Stat(
+            key="inbox.waiting", label="Tin chờ chị", value=waiting, href="/desk/khach", order=5, seen="inbox",
+            new_q=lambda since: select(func.count()).where(
+                Thread.status == ThreadStatus.NEEDS_OWNER, func.coalesce(Thread.last_message_at, Thread.updated_at) > since
+            ),
+        )
+    ]  # fmt: skip

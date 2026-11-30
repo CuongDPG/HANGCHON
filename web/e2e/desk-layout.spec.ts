@@ -13,7 +13,7 @@ const OWNER = { email: process.env.E2E_OWNER_EMAIL ?? "chi@hangchon.local", pass
 
 /** Mỗi khu: các mục tầng 1 (khu chỉ có tiêu đề thì một mục). */
 const SECTIONS: Record<string, string[]> = {
-  "Nhắc việc": ["/desk", "/desk/duyet"],
+  "Nhắc việc": ["/desk", "/desk/duyet", "/desk/ai-da-lam"],
   "Săn hàng": ["/desk/san-hang"],
   "Bàn chọn": ["/desk/ban-chon"],
   "Nhập hàng": ["/desk/nhap-hang?tab=ncc", "/desk/nhap-hang?tab=gia-von", "/desk/nhap-hang", "/desk/nhap-hang?tab=lo-hang", "/desk/nhap-hang?tab=chung-tu"],

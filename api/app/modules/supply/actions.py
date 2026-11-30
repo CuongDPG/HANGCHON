@@ -207,7 +207,10 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     missing = len(await service.document_warnings(db))
     out = [
         control.Stat(key="supply.arriving", label="Lô hàng đang về", value=int(arriving or 0),
-                     href="/desk/nhap-hang?tab=lo-hang", order=40),
+                     href="/desk/nhap-hang?tab=lo-hang", order=40, seen="inbound",
+                     new_q=lambda since: select(func.count()).where(
+                         InboundShipment.status.not_in([InboundStatus.DELIVERED, InboundStatus.PROBLEM]),
+                         InboundShipment.created_at > since)),
     ]  # fmt: skip
     if missing:
         out.append(

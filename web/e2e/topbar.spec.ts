@@ -41,6 +41,7 @@ test("1280px: đủ mọi khu trên một hàng, đánh dấu khu đang mở k�
   // trang con / mục tầng 1 đánh dấu khu cha
   for (const [url, area] of [
     ["/desk/duyet", "Nhắc việc"],
+    ["/desk/ai-da-lam", "Nhắc việc"],
     ["/desk/noi-dung/lich", "Nội dung"],
     ["/desk/so-sach/bao-cao", "Sổ sách"],
     ["/desk/tro-giup-ai/nhat-ky", "Trợ giúp AI"],

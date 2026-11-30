@@ -59,10 +59,11 @@ export const SUPPLY_SECTIONS = [
   { key: "chung-tu", href: "/desk/nhap-hang?tab=chung-tu", label: "Chứng từ" },
 ] as const satisfies readonly PageSection[];
 
-/** Nhắc việc: Hôm nay (/desk, trang vào) · Chờ duyệt (kèm số việc đang chờ). */
+/** Nhắc việc: Hôm nay (/desk, trang vào: các ô số liệu) · Chờ duyệt (kèm số việc đang chờ) · AI đã làm. */
 export const REMINDER_SECTIONS = [
   { key: "today", href: "/desk", label: "Hôm nay" },
   { key: "approvals", href: "/desk/duyet", label: "Chờ duyệt" },
+  { key: "ai", href: "/desk/ai-da-lam", label: "AI đã làm" },
 ] as const satisfies readonly PageSection[];
 
 export function reminderSections(pending?: number): PageSection[] {

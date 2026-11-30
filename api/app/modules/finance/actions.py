@@ -113,7 +113,8 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     return [
         control.Stat(
             key="finance.month_revenue", label="Doanh thu tháng này", value=net, format="vnd", href="/desk/so-sach",
-            order=40,
+            order=40, seen="ledger", new_dot=True,
+            new_q=lambda since: select(func.count()).where(LedgerEntry.period == period, LedgerEntry.created_at > since),
         )
     ]  # fmt: skip
 

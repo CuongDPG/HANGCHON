@@ -40,10 +40,10 @@ export const DESK_NAV: DeskNavItem[] = [
     key: "reminders",
     href: "/desk",
     label: "Nhắc việc",
-    description: "Hôm nay: việc chờ chị, việc AI đã làm, số đơn, tiền về; Chờ duyệt: mọi thứ AI làm xong cần chị gật.",
+    description: "Hôm nay: số liệu từng khu, dấu việc mới từ lần chị xem; Chờ duyệt: mọi thứ AI làm xong cần chị gật; AI đã làm.",
     icon: BellRing,
-    features: ["i1", "i2"],
-    also: ["/desk/duyet"],
+    features: ["i1", "i2", "i4"],
+    also: ["/desk/duyet", "/desk/ai-da-lam"],
   },
   {
     key: "sourcing",

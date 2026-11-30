@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import APIRouter, Path, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
@@ -219,10 +219,22 @@ router = APIRouter(prefix="/api/desk/control", tags=["control"])
 
 
 @router.get("/today", response_model=TodayOut, summary="Hôm nay (i1)")
-async def get_today(_: CurrentUser, db: DbSession) -> dict:
-    out = await service.today(db)
+async def get_today(user: CurrentUser, db: DbSession) -> dict:
+    out = await service.today(db, user=user)
     await links.attach(db, out["pending"]["items"])
     return out
+
+
+@router.post(
+    "/seen/{seen}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Chị vừa mở nơi xem `seen` → ô số liệu trỏ tới đó hết dấu «mới» (riêng từng người)",
+)
+async def mark_seen(
+    seen: Annotated[str, Path(pattern=r"^[a-z][a-z0-9_-]{0,39}$")], user: CurrentUser, db: DbSession
+) -> Response:
+    await service.mark_seen(db, user, seen)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # hàng chờ duyệt (i2)

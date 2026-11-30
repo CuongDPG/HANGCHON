@@ -471,8 +471,8 @@ export function KitShowcase() {
             ]}
           />
           <div className="grid grid-cols-3 gap-2 md:max-w-lg">
-            <StatTile value="9" label="đơn mới" />
-            <StatTile value={<Money value={3400000} compact />} label="tiền về" />
+            <StatTile value="9" label="đơn mới" fresh={3} />
+            <StatTile value={<Money value={3400000} compact />} label="tiền về" fresh="dot" />
             <StatTile value="86/120" label="Đợt 12" hint="còn 2 ngày" />
           </div>
           <div className="flex max-w-md flex-col gap-2">

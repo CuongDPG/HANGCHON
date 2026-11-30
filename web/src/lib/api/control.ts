@@ -98,6 +98,10 @@ export type Stat = {
   hint: string | null;
   href: string | null;
   order: number;
+  /** Nơi xem của ô (mốc «đã xem» riêng từng người); `new` = số việc mới từ lần chị mở nơi đó, `new_dot` = chỉ hiện chấm. */
+  seen: string | null;
+  new: number | null;
+  new_dot: boolean;
 };
 
 export type Today = {
@@ -289,6 +293,16 @@ function useInvalidateControl() {
 
 export function useToday() {
   return useQuery({ queryKey: controlKeys.today(), queryFn: () => api.get<Today>(`${BASE}/today`), refetchInterval: 60_000 });
+}
+
+/** Chị vừa mở nơi xem `seen` (trang đích của một ô «Hôm nay») → ghi mốc ở máy chủ, ô đó hết dấu «mới». */
+export function useMarkSeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (seen: string) => api.post<void>(`${BASE}/seen/${seen}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: controlKeys.today() }),
+    meta: { silentError: true },
+  });
 }
 
 /* ---------- hàng chờ duyệt (i2) ---------- */

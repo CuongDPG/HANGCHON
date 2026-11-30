@@ -157,7 +157,7 @@ function AILog() {
   );
 }
 
-function ActivityItem({ a }: { a: Activity }) {
+export function ActivityItem({ a }: { a: Activity }) {
   const [open, setOpen] = useState(false);
   const { user } = useSession();
   const undo = useUndo();

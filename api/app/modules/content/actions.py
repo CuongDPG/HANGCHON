@@ -216,20 +216,18 @@ async def _stats(db) -> list[control.Stat]:
         select(func.count(ScheduledPost.id)).where(ScheduledPost.status == PostStatus.DRAFT_PUSHED)
     )
     return [
-        control.Stat(
-            key="content.pending", label="Bài chờ duyệt", value=int(pending or 0), href="/desk/noi-dung", order=40
-        ),
-        control.Stat(
-            key="content.today", label="Bài đăng hôm nay", value=int(today or 0), href="/desk/noi-dung/lich", order=41
-        ),
-        control.Stat(
-            key="content.tiktok",
-            label="Nháp TikTok chờ chị bấm đăng",
-            value=int(tiktok or 0),
-            href="/desk/noi-dung/lich",
-            order=42,
-        ),
-    ]
+        control.Stat(key="content.pending", label="Bài chờ duyệt", value=int(pending or 0), href="/desk/noi-dung",
+                     order=40, seen="content", new_q=lambda since: select(func.count(ApprovalItem.id)).where(
+                         ApprovalItem.action == service.ACTION_PUBLISH, ApprovalItem.status == ApprovalStatus.PENDING,
+                         ApprovalItem.created_at > since)),
+        control.Stat(key="content.today", label="Bài đăng hôm nay", value=int(today or 0), href="/desk/noi-dung/lich",
+                     order=41, seen="calendar", new_q=lambda since: select(func.count(ScheduledPost.id)).where(
+                         ScheduledPost.status == PostStatus.PUBLISHED, ScheduledPost.published_at > since)),
+        control.Stat(key="content.tiktok", label="Nháp TikTok chờ chị bấm đăng", value=int(tiktok or 0),
+                     href="/desk/noi-dung/lich", order=42,
+                     seen="calendar", new_q=lambda since: select(func.count(ScheduledPost.id)).where(
+                         ScheduledPost.status == PostStatus.DRAFT_PUSHED, ScheduledPost.updated_at > since)),
+    ]  # fmt: skip
 
 
 # ---- lệnh bằng lời (i6) ------------------------------------------------------------------------------------------

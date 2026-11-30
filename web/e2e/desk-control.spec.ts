@@ -23,8 +23,9 @@ test("Hôm nay → sửa rồi duyệt, trả lại, đổi mức tự chủ, ho
   test.skip(info.project.name !== "mobile", "luồng ghi dữ liệu chỉ chạy một lần");
   await login(page);
 
-  // i1 + i2: mở việc chờ từ «Hôm nay», sửa rồi duyệt
-  await expect(main(page).getByRole("heading", { level: 2, name: /việc chờ chị/ })).toBeVisible();
+  // i1 + i2: ô «Việc chờ chị» của «Hôm nay» mở hàng chờ; sửa rồi duyệt
+  await main(page).getByRole("link", { name: /Việc chờ chị/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Chờ duyệt" })).toBeVisible();
   // Bài chạy song song trên CÙNG dữ liệu mẫu → chỉ đụng việc chờ dành riêng cho bài này, không lấy «việc đầu tiên»:
   // gợi ý mua mẫu món «Cốc giữ nhiệt…» (Bàn chọn dùng món khác; vòng đời, săn hàng tạo món mới của riêng chúng).
   const row = main(page).getByRole("button", { name: /Duyệt →/ }).filter({ hasText: "Mua mẫu «Cốc giữ nhiệt văn phòng có nắp»" });

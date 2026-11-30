@@ -188,7 +188,9 @@ Khác: `control.cancel_pending(db, action=..., dedupe_key=... | ref_type=..., re
 @control.stat_provider("orders.today", order=10)
 async def _stats(db) -> list[control.Stat]:   # lỗi trong provider bị bỏ qua, không làm hỏng màn hình
     return [control.Stat(key="orders.today", label="Đơn hôm nay", value=3, order=3),
-            control.Stat(key="orders.cash", label="Tiền về", value=450000, format="vnd", href="/desk/don-hang")]
+            control.Stat(key="orders.cash", label="Tiền về", value=450000, format="vnd", href="/desk/don-hang",
+                         # dấu «mới»: nơi xem (web đánh dấu khi trang đích mở) + câu đếm việc mới kể từ mốc đó
+                         seen="cash", new_q=lambda since: select(func.count()).where(Payment.received_at > since))]
 
 @control.intent("sourcing.new_brief", "Tạo đề săn hàng", "Chị dặn tiêu chí tìm một món mới",
                 params=NewBriefParams, examples=["tìm giúp chị bình giữ nhiệt dưới 200 nghìn"])
@@ -197,7 +199,10 @@ async def _new_brief(ctx: control.CommandContext, params: NewBriefParams) -> con
     return control.CommandResult(message="Em đã tạo đề...", href="/desk/san-hang/...", data={...})
 ```
 
-Endpoint control (đều dưới `/api/desk/control`): `GET /today` · `GET /approvals?status=&action=&module=&page=&size=` ·
+Ô có `seen` + `new_q` được control điền `new` (số việc mới từ lần người đang xem mở nơi đó; mốc `ui.seen.<seen>.<user_id>`,
+chưa mở bao giờ thì tính từ đầu ngày; `new_dot=True` = web chỉ hiện chấm). Nơi xem mới phải thêm vào `web/src/lib/seen-routes.ts`.
+
+Endpoint control (đều dưới `/api/desk/control`): `GET /today` · `POST /seen/{seen}` (204) · `GET /approvals?status=&action=&module=&page=&size=` ·
 `GET /approvals/{id}` · `POST /approvals/{id}/approve {payload?, note?}` · `POST /approvals/{id}/return {note}` ·
 `GET /activity?action=&module=&mode=&ref_type=&ref_id=` · `POST /activity/{id}/undo` · `GET /autonomy` ·
 `PATCH /autonomy/{action} {level}` · `GET /ai/costs?month=YYYY-MM` · `PATCH /ai/budget {monthly_budget_vnd}` · `GET /ai/runs` ·

@@ -7,9 +7,11 @@ from __future__ import annotations
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from pydantic.json_schema import SkipJsonSchema
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.control.models import AutonomyLevel
@@ -167,6 +169,12 @@ class Stat(BaseModel):
     hint: str | None = None
     href: str | None = None
     order: int = 100
+    # «Mới từ lần chị mở»: `seen` = nơi chị xem (khoá `ui.seen.<seen>.<user_id>`, web đánh dấu khi trang đó mở);
+    # `new_q(since)` = câu select đếm việc mới kể từ mốc đó; `new` do control điền. `new_dot`: chỉ hiện chấm, không số.
+    seen: str | None = None
+    new_q: SkipJsonSchema[Callable[[datetime], Any] | None] = Field(default=None, exclude=True)
+    new: int | None = None
+    new_dot: bool = False
 
 
 StatFn = Callable[[AsyncSession], Awaitable[list[Stat] | Stat]]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -107,6 +108,15 @@ async def _taste_undo(ctx: control.UndoContext) -> None:
         p.version = (p.version or 1) + 1
 
 
+def _moved_in(stage: CandidateStage, since: datetime):  # type: ignore[no-untyped-def]
+    """Món chuyển sang `stage` kể từ `since` (chưa ghi mốc chuyển thì lấy lúc sửa gần nhất)."""
+    return select(func.count()).where(
+        Candidate.stage == stage,
+        Candidate.is_archived.is_(False),
+        func.coalesce(Candidate.stage_changed_at, Candidate.updated_at) > since,
+    )
+
+
 @control.stat_provider("selection.board", order=30)
 async def _stats(db: AsyncSession) -> list[control.Stat]:
     counts = dict(
@@ -123,11 +133,11 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     return [
         control.Stat(
             key="selection.trial", label="Món đang thử", value=int(counts.get(CandidateStage.TRIAL, 0)),
-            href="/desk/ban-chon?tab=trial", order=20,
+            href="/desk/ban-chon?tab=trial", order=20, seen="selection", new_q=lambda since: _moved_in(CandidateStage.TRIAL, since),
         ),
         control.Stat(
             key="selection.sample", label="Đang mua mẫu", value=int(counts.get(CandidateStage.SAMPLE, 0)),
-            href="/desk/ban-chon?tab=sample", order=21,
+            href="/desk/ban-chon?tab=sample", order=21, seen="selection", new_q=lambda since: _moved_in(CandidateStage.SAMPLE, since),
         ),
     ]  # fmt: skip
 

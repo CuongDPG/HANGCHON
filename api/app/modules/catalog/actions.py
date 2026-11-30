@@ -258,21 +258,20 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     reviews = await n(select(func.count()).where(Review.status == ReviewStatus.PENDING_REVIEW))
     finds = await n(select(func.count()).where(FindRequest.status == FindRequestStatus.THRESHOLD_REACHED))
     return [
-        control.Stat(key="catalog.on_shelf", label="Món trên kệ", value=on_shelf, href="/desk/san-pham", order=40),
-        control.Stat(
-            key="catalog.open_drops", label="Đợt đang mở", value=open_drops, href="/desk/san-pham/dot", order=41
-        ),
-        control.Stat(
-            key="catalog.pending_reviews",
-            label="Đánh giá chờ duyệt",
-            value=reviews,
-            href="/desk/san-pham/danh-gia",
-            order=42,
-        ),
-        control.Stat(
-            key="catalog.find_threshold", label="Nhờ tìm đủ người", value=finds, href="/desk/san-pham/nho-tim", order=43
-        ),
-    ]
+        control.Stat(key="catalog.on_shelf", label="Món trên kệ", value=on_shelf, href="/desk/san-pham", order=40,
+                     seen="products", new_q=lambda since: select(func.count()).where(
+                         ProductModel.status == ProductStatus.PUBLISHED, ProductModel.published_at > since)),
+        control.Stat(key="catalog.open_drops", label="Đợt đang mở", value=open_drops, href="/desk/san-pham/dot", order=41,
+                     seen="drops", new_q=lambda since: select(func.count()).where(
+                         Drop.status == DropStatus.OPEN, Drop.updated_at > since)),
+        control.Stat(key="catalog.pending_reviews", label="Đánh giá chờ duyệt", value=reviews,
+                     href="/desk/san-pham/danh-gia", order=42,
+                     seen="reviews", new_q=lambda since: select(func.count()).where(
+                         Review.status == ReviewStatus.PENDING_REVIEW, Review.created_at > since)),
+        control.Stat(key="catalog.find_threshold", label="Nhờ tìm đủ người", value=finds, href="/desk/san-pham/nho-tim",
+                     order=43, seen="finds", new_q=lambda since: select(func.count()).where(
+                         FindRequest.status == FindRequestStatus.THRESHOLD_REACHED, FindRequest.updated_at > since)),
+    ]  # fmt: skip
 
 
 # ---- lệnh bằng lời (i6): mở / đóng đợt mua chung ------------------------------------------------------------------

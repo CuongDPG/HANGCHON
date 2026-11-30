@@ -12,19 +12,39 @@ type StatTileProps = {
   /** Dòng phụ: so với tuần trước, "· 34%"… */
   hint?: ReactNode;
   href?: string;
+  /** Dấu «mới từ lần chị xem»: số (ẩn khi 0) hoặc `"dot"` (chỉ một chấm). */
+  fresh?: number | "dot";
   className?: string;
 };
 
 /** Ô số liệu: «9 đơn mới», «3,4 tr tiền về». Xếp trong lưới `grid grid-cols-3 gap-2`. */
-export function StatTile({ value, label, hint, href, className }: StatTileProps) {
+export function StatTile({ value, label, hint, href, fresh, className }: StatTileProps) {
   const body = (
     <>
+      {fresh === "dot" ? (
+        <span data-fresh="dot" className="absolute top-2.5 right-2.5 size-2 rounded-full bg-accent">
+          <span className="sr-only">Có mới</span>
+        </span>
+      ) : fresh ? (
+        <span
+          data-fresh={fresh}
+          className="absolute top-2 right-2 rounded-full bg-accent px-1.5 text-[12px] leading-5 font-semibold text-on-accent tabular-nums"
+        >
+          {fresh > 99 ? "99+" : fresh}
+          <span className="sr-only"> mới</span>
+        </span>
+      ) : null}
       <span className="block font-display text-[22px] leading-tight font-extrabold tabular-nums">{value}</span>
       <span className="mt-0.5 block text-[13px] text-ink-2">{label}</span>
       {hint ? <span className="block text-[12px] text-ink-3">{hint}</span> : null}
     </>
   );
-  const cls = cn("block min-w-0 rounded-md border border-line bg-surface p-3", href && "transition-colors hover:border-ink-3", className);
+  const cls = cn(
+    "relative block min-w-0 rounded-md border border-line bg-surface p-3",
+    fresh && "pr-9",
+    href && "transition-colors hover:border-ink-3",
+    className,
+  );
   return href ? (
     <Link href={href} className={cls}>
       {body}
