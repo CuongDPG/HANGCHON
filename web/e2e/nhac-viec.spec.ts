@@ -50,7 +50,7 @@ test("ô «Việc chờ chị» hiện số việc mới; mở Chờ duyệt th�
 });
 
 const shot = async (page: Page, name: string, project: string) => {
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join("test-results", "shots", "nhac-viec", `${name}-${project}.png`), fullPage: true });
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join("test-results", "shots", "nhac-viec", `v2-${name}-${project}.png`), fullPage: true });
 };
 
 test("Hôm nay chỉ còn số liệu; tab «AI đã làm» có việc AI làm và link «Xem tất cả»", async ({ page }, info) => {
@@ -58,7 +58,18 @@ test("Hôm nay chỉ còn số liệu; tab «AI đã làm» có việc AI làm v
   await page.goto("/desk");
   await expect(page.getByRole("heading", { level: 1, name: "Hôm nay" })).toBeVisible();
   await expect(main(page).getByRole("region", { name: "Số liệu" }).getByRole("link").first()).toBeVisible();
-  await expect(main(page).getByRole("heading", { level: 2 })).toHaveCount(0);
+  // nhóm theo đường đi công việc, «Cần chị» đầu tiên; danh sách việc chờ / khối AI không còn ở đây
+  await expect(main(page).getByRole("heading", { level: 2 }).first()).toHaveText(/Cần chị/i);
+  await expect(main(page).getByRole("heading", { name: /việc chờ chị/i })).toHaveCount(0);
+  // ô bằng 0 và không có gì mới gom vào dòng «Đang trống» (mỗi tên là link), không thành ô
+  const t = (await (await page.request.get("/api/desk/control/today")).json()) as {
+    stats: { label: string; value: number | string; new: number | null; group: string }[];
+  };
+  const emptyOne = t.stats.find((s) => s.value === 0 && !s.new && s.group !== "need");
+  if (emptyOne) {
+    const line = main(page).getByText(/^Đang trống:/);
+    await expect(line.getByRole("link", { name: emptyOne.label, exact: true })).toBeVisible();
+  }
   const sections = main(page).getByRole("navigation", { name: "Mục trong khu" });
   await expect(sections.getByRole("link", { name: "AI đã làm" })).toHaveAttribute("href", "/desk/ai-da-lam");
   await shot(page, "hom-nay", info.project.name);

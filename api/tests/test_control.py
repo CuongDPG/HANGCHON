@@ -243,12 +243,10 @@ async def test_today_gathers_pending_done_and_stats(calls: dict, owner_client: h
     assert body["pending"]["total"] == 1 and body["ai_done"]["total"] == 1
     stats = {s["key"]: s for s in body["stats"]}
     assert stats["control.pending"]["value"] == 1 and stats["orders.cash"]["format"] == "vnd"
-    assert [s["key"] for s in body["stats"]][:4] == [
-        "control.pending",
-        "control.ai_done_today",
-        "orders.today",
-        "orders.cash",
-    ]
+    # xếp theo nhóm (STAT_GROUPS): «Cần chị» đầu tiên; ô chưa có nhóm vào «Khác» cuối, giữ thứ tự `order`
+    keys = [s["key"] for s in body["stats"]]
+    assert keys[0] == "control.pending" and keys[-2:] == ["orders.today", "orders.cash"]
+    assert stats["orders.today"]["group"] == "other" and body["stat_groups"][-1]["key"] == "other"
     assert body["ai_cost"]["budget_vnd"] == 1_500_000
 
 

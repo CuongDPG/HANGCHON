@@ -146,6 +146,7 @@ def _approval(i: dict[str, Any]) -> dict[str, Any]:
 )
 async def _today(ctx: ToolCtx, _: NoParams) -> dict[str, Any]:
     t = await ctx.get("/api/desk/control/today")
+    labels = {g["key"]: g["label"] for g in t.get("stat_groups", [])}
     return {
         "date": t["date"],
         "pending": {"total": t["pending"]["total"], "first": [_approval(i) for i in t["pending"]["items"][:5]]},
@@ -154,7 +155,14 @@ async def _today(ctx: ToolCtx, _: NoParams) -> dict[str, Any]:
             "by_kind": [{"label": g["label"], "count": g["count"]} for g in t["ai_done"].get("groups", [])],
         },
         "stats": [
-            {"label": s["label"], "value": s["value"], "format": s["format"], "link": link(s.get("href"))}
+            {
+                "group": labels.get(s.get("group") or ""),
+                "label": s["label"],
+                "value": s["value"],
+                "format": s["format"],
+                "new_since_last_seen": s.get("new"),
+                "link": link(s.get("href")),
+            }
             for s in t["stats"]
         ],
         "ai_cost": t["ai_cost"],

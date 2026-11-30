@@ -46,6 +46,7 @@ from app.modules.control.registry import (
     ReturnContext,
     Stat,
     UndoContext,
+    group_stats,
 )
 
 log = logging.getLogger("app.control")
@@ -755,7 +756,7 @@ async def collect_stats(db: AsyncSession) -> list[Stat]:
             log.exception("Stat provider «%s» lỗi", p.key)
             continue
         stats += res if isinstance(res, list) else [res]
-    return sorted(stats, key=lambda s: s.order)
+    return group_stats(sorted(stats, key=lambda s: s.order))[0]
 
 
 # «Mới từ lần chị mở» của từng ô số liệu: mốc lưu theo từng người (`ui.seen.<nơi xem>.<user_id>`, giờ UTC ISO),
@@ -825,6 +826,7 @@ async def today(db: AsyncSession, *, user: User | None = None, limit: int = 10) 
             "groups": groups,
         },
         "stats": await fill_new(db, user, stats) if user else stats,
+        "stat_groups": group_stats(stats)[1],
         "ai_cost": {
             "month": month_key(),
             "spent_vnd": spent,

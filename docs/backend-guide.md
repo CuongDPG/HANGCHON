@@ -200,7 +200,7 @@ async def _new_brief(ctx: control.CommandContext, params: NewBriefParams) -> con
 ```
 
 Ô có `seen` + `new_q` được control điền `new` (số việc mới từ lần người đang xem mở nơi đó; mốc `ui.seen.<seen>.<user_id>`,
-chưa mở bao giờ thì tính từ đầu ngày; `new_dot=True` = web chỉ hiện chấm). Nơi xem mới phải thêm vào `web/src/lib/seen-routes.ts`.
+chưa mở bao giờ thì tính từ đầu ngày; `new_dot=True` = web chỉ hiện chấm). Nơi xem mới phải thêm vào `web/src/lib/seen-routes.ts`. Nhóm của ô (web và MCP `today_overview` cùng dùng) khai báo một chỗ: `STAT_GROUPS` trong `app/modules/control/registry.py`; ô chưa có nhóm rơi vào «Khác».
 
 Endpoint control (đều dưới `/api/desk/control`): `GET /today` · `POST /seen/{seen}` (204) · `GET /approvals?status=&action=&module=&page=&size=` ·
 `GET /approvals/{id}` · `POST /approvals/{id}/approve {payload?, note?}` · `POST /approvals/{id}/return {note}` ·

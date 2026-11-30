@@ -14,11 +14,13 @@ type StatTileProps = {
   href?: string;
   /** Dấu «mới từ lần chị xem»: số (ẩn khi 0) hoặc `"dot"` (chỉ một chấm). */
   fresh?: number | "dot";
+  /** `sm`: ô gọn (lưới dày như «Hôm nay»). */
+  size?: "md" | "sm";
   className?: string;
 };
 
 /** Ô số liệu: «9 đơn mới», «3,4 tr tiền về». Xếp trong lưới `grid grid-cols-3 gap-2`. */
-export function StatTile({ value, label, hint, href, fresh, className }: StatTileProps) {
+export function StatTile({ value, label, hint, href, fresh, size = "md", className }: StatTileProps) {
   const body = (
     <>
       {fresh === "dot" ? (
@@ -34,14 +36,16 @@ export function StatTile({ value, label, hint, href, fresh, className }: StatTil
           <span className="sr-only"> mới</span>
         </span>
       ) : null}
-      <span className="block font-display text-[22px] leading-tight font-extrabold tabular-nums">{value}</span>
-      <span className="mt-0.5 block text-[13px] text-ink-2">{label}</span>
+      <span className={cn("block font-display leading-tight font-extrabold tabular-nums", size === "sm" ? "pr-8 text-[19px]" : "pr-8 text-[22px]")}>
+        {value}
+      </span>
+      <span className={cn("mt-0.5 block text-ink-2", size === "sm" ? "text-[12.5px] leading-snug" : "text-[13px]")}>{label}</span>
       {hint ? <span className="block text-[12px] text-ink-3">{hint}</span> : null}
     </>
   );
   const cls = cn(
-    "relative block min-w-0 rounded-md border border-line bg-surface p-3",
-    fresh && "pr-9",
+    "relative block min-w-0 rounded-md border border-line bg-surface",
+    size === "sm" ? "px-3 py-2" : "p-3",
     href && "transition-colors hover:border-ink-3",
     className,
   );

@@ -102,13 +102,18 @@ export type Stat = {
   seen: string | null;
   new: number | null;
   new_dot: boolean;
+  /** Nhóm theo đường đi công việc (`Today.stat_groups`). */
+  group: string | null;
 };
+
+export type StatGroup = { key: string; label: string; pinned: boolean };
 
 export type Today = {
   date: string;
   pending: { total: number; items: ApprovalItem[] };
   ai_done: { total: number; items: Activity[]; auto_total: number; groups: { action: string; label: string; count: number }[] };
   stats: Stat[];
+  stat_groups: StatGroup[];
   ai_cost: { month: string; spent_vnd: number; budget_vnd: number; used_pct: number };
 };
 

@@ -162,6 +162,18 @@ async def test_today_every_tile_has_destination_and_new_count(owner_client: http
     assert {s["key"] for s in stats if not s["seen"]} <= {"supply.missing_docs"}
 
 
+async def test_today_groups_tiles_along_work_flow(owner_client: httpx.AsyncClient) -> None:
+    body = (await owner_client.get("/api/desk/control/today")).json()
+    groups = [g["key"] for g in body["stat_groups"]]
+    assert groups[0] == "need" and body["stat_groups"][0]["pinned"] is True
+    assert "other" not in groups  # ô nào của các module cũng đã có nhóm
+    # ô xếp liền theo nhóm, nhóm theo đúng thứ tự stat_groups
+    order = [s["group"] for s in body["stats"]]
+    assert [g for i, g in enumerate(order) if i == 0 or order[i - 1] != g] == groups
+    first = [s["key"] for s in body["stats"][:3]]
+    assert first == ["control.pending", "inbox.waiting", "orders.new_today"]
+
+
 async def test_today_new_count_error_keeps_tile(owner_client: httpx.AsyncClient) -> None:
     def boom(since: Any) -> Any:
         raise RuntimeError("hỏng")

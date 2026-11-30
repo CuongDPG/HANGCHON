@@ -9,7 +9,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_fiel
 
 from app.core.enums import Actor
 from app.modules.control.models import ActivityMode, AIRunStatus, ApprovalStatus, AutonomyLevel, UserRole
-from app.modules.control.registry import ACTIONS, Stat
+from app.modules.control.registry import ACTIONS, Stat, StatGroup
 
 
 def _email(v: str) -> str:
@@ -263,6 +263,9 @@ class TodayOut(BaseModel):
     pending: PendingBlock
     ai_done: DoneBlock
     stats: list[Stat]
+    stat_groups: list[StatGroup] = Field(
+        default_factory=list, description="Nhóm ô theo đường đi công việc, theo thứ tự"
+    )
     ai_cost: AICostBrief
 
 

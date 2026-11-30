@@ -175,6 +175,45 @@ class Stat(BaseModel):
     new_q: SkipJsonSchema[Callable[[datetime], Any] | None] = Field(default=None, exclude=True)
     new: int | None = None
     new_dot: bool = False
+    group: str | None = None  # do control điền theo STAT_GROUPS
+
+
+class StatGroup(BaseModel):
+    key: str
+    label: str
+    pinned: bool = False  # nhóm luôn hiện đủ ô (kể cả ô bằng 0)
+
+
+# Nhóm ô «Hôm nay» theo đường đi của công việc — nơi duy nhất xếp ô vào nhóm (web + MCP cùng dùng).
+# Ô chưa có trong bảng rơi vào nhóm «Khác» cuối cùng.
+STAT_GROUPS: list[tuple[StatGroup, list[str]]] = [
+    (StatGroup(key="need", label="Cần chị", pinned=True),
+     ["control.pending", "inbox.waiting", "orders.new_today", "control.ai_done_today"]),
+    (StatGroup(key="sourcing", label="Săn hàng & Bàn chọn"),
+     ["sourcing.new_candidates", "sourcing.active_briefs", "sourcing.open_demand", "selection.sample", "selection.trial"]),
+    (StatGroup(key="supply", label="Nhập hàng"), ["supply.arriving", "supply.missing_docs"]),
+    (StatGroup(key="catalog", label="Sản phẩm & Nội dung"),
+     ["catalog.on_shelf", "catalog.open_drops", "catalog.pending_reviews", "catalog.find_threshold",
+      "content.pending", "content.today", "content.tiktok"]),
+    (StatGroup(key="orders", label="Đơn hàng & Khách"), ["orders.waiting_payment", "orders.to_ship", "crm.reorder_due"]),
+    (StatGroup(key="money", label="Tiền & Sổ sách"), ["orders.cash_today", "finance.month_revenue"]),
+]  # fmt: skip
+OTHER_GROUP = StatGroup(key="other", label="Khác")
+
+
+def group_stats(stats: list[Stat]) -> tuple[list[Stat], list[StatGroup]]:
+    """Gắn `group` cho từng ô và xếp theo nhóm rồi theo thứ tự trong nhóm; trả kèm các nhóm có ô (theo thứ tự)."""
+    rank: dict[str, tuple[int, int, StatGroup]] = {
+        k: (gi, ki, g) for gi, (g, keys) in enumerate(STAT_GROUPS) for ki, k in enumerate(keys)
+    }
+    other = (len(STAT_GROUPS), 0, OTHER_GROUP)
+    for s in stats:
+        s.group = rank.get(s.key, other)[2].key
+    out = sorted(stats, key=lambda s: (rank.get(s.key, other)[:2], s.order))
+    seen: dict[str, StatGroup] = {}
+    for s in out:
+        seen.setdefault(s.group or "", rank.get(s.key, other)[2])
+    return out, list(seen.values())
 
 
 StatFn = Callable[[AsyncSession], Awaitable[list[Stat] | Stat]]
