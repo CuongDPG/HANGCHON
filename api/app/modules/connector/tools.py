@@ -699,7 +699,9 @@ class LinkParams(BaseModel):
     "add_candidate_by_link",
     "Thêm ứng viên bằng link",
     "Thêm một món vào Săn hàng từ link trang sản phẩm chị gửi: hệ thống đọc trang (chạy nền, vài chục giây) rồi lưu "
-    "thành ứng viên để chị xem và chấm. Không mua, không đăng gì. Xem kết quả bằng sourcing_run_status.",
+    "thành ứng viên để chị xem và chấm. Không mua, không đăng gì. Xem kết quả bằng sourcing_run_status. Sàn chặn "
+    "máy chủ (1688 hay bắt captcha, Amazon giấu ảnh) thì lượt đọc sẽ lỗi: khi đó dùng send_to_hangchon với dữ liệu "
+    "lấy từ trang (chị dán, hoặc Claude tự đọc được).",
     LinkParams,
     read_only=False,
 )
@@ -714,6 +716,169 @@ async def _import_link(ctx: ToolCtx, p: LinkParams) -> dict[str, Any]:
         "message": "Đang đọc trang và lưu thành ứng viên; gọi sourcing_run_status với run_id để xem kết quả.",
         "link": link(f"/desk/san-hang/de/{p.brief_id}" if p.brief_id else "/desk/san-hang"),
     }
+
+
+# «Gửi sang Hàng Chọn» qua chat: Claude đã có dữ liệu trang (chị dán, Claude tự đọc link / tab của chị) → gửi thẳng,
+# máy chủ không phải đọc trang (hay bị captcha). Cùng đường với nút trên thanh dấu trang: POST /api/desk/sourcing/clip.
+
+CLIP_POLL_SECONDS = 12  # lượt lưu chạy nền (dịch tên + lưu ảnh); đợi ngắn để báo kết quả ngay khi kịp
+
+
+class ClipMatchParams(BaseModel):
+    url: str = Field(max_length=2000, description="Link https trang món hàng")
+
+
+async def _match(ctx: ToolCtx, url: str) -> dict[str, Any]:
+    if not url.startswith("https://"):
+        raise ToolFailure("Link phải bắt đầu bằng https://")
+    m = await ctx.get("/api/desk/sourcing/clip/match", url=url)
+    out: dict[str, Any] = {"platform": m["platform_label"], "external_id": m["external_id"],
+                           "canonical_url": m["canonical_url"], "candidate": None}  # fmt: skip
+    if m.get("candidate_id"):
+        c = await ctx.get(f"/api/desk/sourcing/candidates/{m['candidate_id']}")
+        brief = await ctx.get(f"/api/desk/sourcing/briefs/{c['brief_id']}") if c.get("brief_id") else None
+        out["candidate"] = {
+            "id": c["id"],
+            "title": c.get("title_vi") or c.get("title_original"),
+            "stage": c["stage"],
+            "ai_score": c.get("ai_score"),
+            "brief": {"id": brief["id"], "title": brief["title"]} if brief else None,
+            "link": link(f"/desk/san-hang/ung-vien/{c['id']}"),
+        }
+    return out
+
+
+@tool(
+    "clip_match",
+    "Món này đã có chưa",
+    "Kiểm một link trang sản phẩm đã là ứng viên trong Săn hàng chưa (so theo sàn + mã món: offer 1688, id Taobao, "
+    "ASIN Amazon, mã Rakuten…). Trả ứng viên đã có (tên, đề, giai đoạn, điểm, link) hoặc candidate=null. Gọi trước "
+    "send_to_hangchon.",
+    ClipMatchParams,
+)
+async def _clip_match(ctx: ToolCtx, p: ClipMatchParams) -> dict[str, Any]:
+    return await _match(ctx, p.url)
+
+
+class ClipParams(BaseModel):
+    url: str = Field(max_length=2000, description="Link https trang món hàng")
+    title: str = Field(
+        min_length=1, max_length=500, description="Tên món đúng như trên trang (Trung/Nhật/Việt… đều được)"
+    )
+    price: float | None = Field(default=None, ge=0, description="Giá trên trang (số), không thấy thì bỏ trống")
+    currency: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$", description="Mã tiền tệ: CNY, JPY, USD, VND…")
+    images: list[str] = Field(
+        default_factory=list, max_length=40, description="Link https trực tiếp tới ảnh món trên trang (không đoán)"
+    )
+    specs: dict[str, str] = Field(default_factory=dict, description="Thông số: tên → giá trị, như trên trang")
+    variants: list[str] = Field(default_factory=list, description="Tên các phân loại (màu, cỡ…)")
+    seller: str | None = Field(default=None, max_length=200, description="Tên shop / người bán")
+    seller_url: str | None = Field(default=None, max_length=2000, description="Link https trang shop")
+    rating: float | None = Field(default=None, ge=0, le=5, description="Điểm đánh giá thang 5")
+    review_count: int | None = Field(default=None, ge=0, description="Số đánh giá")
+    sold: int | None = Field(default=None, ge=0, description="Số đã bán")
+    moq: int | None = Field(default=None, ge=0, description="Số lượng mua tối thiểu")
+    description: str | None = Field(default=None, max_length=5000, description="Mô tả trên trang (rút gọn được)")
+    mode: Literal["update", "brief", "standalone"] | None = Field(
+        default=None,
+        description="update = cập nhật ứng viên đã có · brief = thêm vào đề brief_id · standalone = ứng viên lẻ. "
+        "Bỏ trống: có sẵn thì cập nhật, chưa có thì cần brief_id hoặc standalone",
+    )
+    brief_id: uuid.UUID | None = Field(default=None, description="Đề săn hàng (id từ list_sourcing_briefs)")
+
+
+CLIP_FIELDS = ("price", "currency", "images", "specs", "variants", "seller", "seller_url", "rating", "review_count",
+               "sold", "moq", "description")  # fmt: skip
+
+
+def _split_images(url: str, images: list[str]) -> tuple[list[str], list[dict[str, str]]]:
+    """Ảnh sẽ nhận (sau khi đổi sang ảnh lớn, lọc theo máy chủ ảnh của sàn, khử trùng) và ảnh bị bỏ kèm lý do."""
+    from app.integrations import source_profiles as sp
+
+    prof = sp.detect(url)
+    ok: list[str] = []
+    bad: list[dict[str, str]] = []
+    for u in images:
+        u = (u or "").strip()
+        if not u.startswith("https://") or len(u) > 1000 or any(ch in u for ch in " \n\r\t\"'<>"):
+            bad.append({"url": u[:200], "reason": "không phải link https hợp lệ"})
+            continue
+        big, _ = sp.rewrite_image(u, prof)
+        if not sp.image_allowed(big, prof):
+            bad.append({"url": u[:200], "reason": "không thuộc máy chủ ảnh của sàn"})
+        elif big in ok:
+            bad.append({"url": u[:200], "reason": "trùng"})
+        else:
+            ok.append(big)
+    keep = sp.clean_images(ok, prof)
+    bad += [{"url": u[:200], "reason": "quá số ảnh tối đa"} for u in ok if u not in keep]
+    return keep, bad
+
+
+@tool(
+    "send_to_hangchon",
+    "Gửi sang Hàng Chọn",
+    "Lưu một món vào Săn hàng từ dữ liệu trang sản phẩm Claude đang có (chị dán nội dung trang, Claude đọc link bằng "
+    "công cụ web, hoặc Claude in Chrome đọc tab chị đang mở) — như nút «Gửi sang Hàng Chọn», máy chủ không phải đọc "
+    "trang nên không vướng captcha. Cách dùng: gọi clip_match trước; món đã có thì cập nhật (giữ tên tiếng Việt, điểm, "
+    "giai đoạn, đề); chưa có thì hỏi chị thêm vào đề nào (list_sourcing_briefs) hay để ứng viên lẻ, đừng tự chọn đề. "
+    "CHỈ truyền giá trị thật sự thấy trên trang, không đoán hay bịa; tên Trung/Nhật/Việt đều được (hệ thống tự dịch); "
+    "ảnh phải là link https trực tiếp tới ảnh món trên trang (tối đa 40, lưu về kho tối đa 12). Không mua, không đăng gì.",
+    ClipParams,
+    read_only=False,
+)
+async def _send(ctx: ToolCtx, p: ClipParams) -> dict[str, Any]:
+    import asyncio
+
+    m = await _match(ctx, p.url)
+    existing = m["candidate"]
+    if p.mode == "update" and existing is None:
+        raise ToolFailure("Món này chưa có trong Săn hàng nên không cập nhật được: chọn mode=brief (kèm brief_id) "
+                          "hoặc mode=standalone.")  # fmt: skip
+    mode = "update" if existing else (p.mode or ("brief" if p.brief_id else None))
+    if mode is None:
+        raise ToolFailure("Món này chưa có trong Săn hàng: hỏi chị thêm vào đề nào (list_sourcing_briefs → brief_id, "
+                          "mode=brief) hay để ứng viên lẻ (mode=standalone).")  # fmt: skip
+    if mode == "brief" and not p.brief_id:
+        raise ToolFailure("mode=brief cần brief_id (lấy từ list_sourcing_briefs).")
+    images, rejected = _split_images(m["canonical_url"], p.images)
+    body: dict[str, Any] = {
+        "url": p.url, "title": p.title, "price": p.price, "currency": p.currency.upper() if p.currency else None,
+        "images": images, "description": p.description, "specs": p.specs, "variants": p.variants,
+        "seller_name": p.seller, "seller_url": p.seller_url, "rating": p.rating, "review_count": p.review_count,
+        "sales_count": p.sold, "moq": p.moq,
+        "brief_id": str(p.brief_id) if mode == "brief" and p.brief_id else None,
+    }  # fmt: skip
+    run = await ctx.call("POST", "/api/desk/sourcing/clip", json={k: v for k, v in body.items() if v is not None})
+    for _ in range(CLIP_POLL_SECONDS * 2):
+        if run["status"] in ("succeeded", "failed", "cancelled"):
+            break
+        await asyncio.sleep(0.5)
+        run = await ctx.get(f"/api/desk/sourcing/runs/{run['id']}")
+    ids = (run.get("progress") or {}).get("candidate_ids") or []
+    out: dict[str, Any] = {
+        "action": {"update": "đã cập nhật ứng viên có sẵn", "brief": "thêm vào đề", "standalone": "thêm ứng viên lẻ"}[
+            mode
+        ],
+        "run_id": run["id"],
+        "status": run["status"],
+        "error": run.get("error"),
+        "filled": [f for f in CLIP_FIELDS if getattr(p, f) not in (None, [], {}, "")],
+        "missing": [f for f in CLIP_FIELDS if getattr(p, f) in (None, [], {}, "")],
+        "images": {"accepted": len(images), "stored_max": 12, "rejected": rejected},
+        "candidate": None,
+    }
+    if p.mode and p.mode != "update" and existing:
+        out["note"] = "Món đã có trong Săn hàng nên em cập nhật ứng viên đó (đề và giai đoạn giữ nguyên)."
+    if ids:
+        c = await ctx.get(f"/api/desk/sourcing/candidates/{ids[0]}")
+        out["candidate"] = {"id": c["id"], "title": c.get("title_vi"), "stage": c["stage"], "ai_score": c.get("ai_score"),
+                            "brief_id": c.get("brief_id"), "images": len(c.get("images") or [])}  # fmt: skip
+        out["link"] = link(f"/desk/san-hang/ung-vien/{c['id']}")
+    else:
+        out["message"] = "Đang lưu (dịch tên, lưu ảnh); gọi sourcing_run_status với run_id để xem kết quả."
+        out["link"] = link(f"/desk/san-hang/de/{p.brief_id}" if mode == "brief" else "/desk/san-hang")
+    return out
 
 
 class ImageParams(BaseModel):

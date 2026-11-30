@@ -2,7 +2,7 @@
 
 Hàng Chọn có một **máy chủ MCP** (Model Context Protocol) để chị thêm vào Claude làm *kết nối tuỳ chỉnh* (custom
 connector). Sau đó chị hỏi Claude trên web, máy tính hay điện thoại: «hôm nay có gì chờ chị duyệt?», «đơn nào chưa chuyển
-khoản?», «thêm món này vào săn hàng: https://…» — Claude đọc bàn làm việc và giao việc thay chị, đúng quyền tài khoản của chị.
+khoản?», «thêm món này vào săn hàng: https://…», «gửi trang 1688 chị đang mở sang Hàng Chọn» — Claude đọc bàn làm việc và giao việc thay chị, đúng quyền tài khoản của chị.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ Mọi kết quả là JSON gọn, có `link` mở thẳng trên bàn làm việc
 | `list_sourcing_briefs` | Đề săn hàng, số ứng viên / đã chọn |
 | `list_candidates` | Ứng viên: giá gốc, giá về tay, đánh giá, điểm AI, điểm chấm, giai đoạn |
 | `selection_board` | Bảng chọn: số món mỗi giai đoạn, ngày thử, ghi chú gần nhất, con dấu n/m |
-| `sourcing_run_status` | Lượt tìm / đọc link / tìm bằng ảnh chạy tới đâu, ứng viên đã lưu |
+| `sourcing_run_status` | Lượt tìm / đọc link / gửi trang / tìm bằng ảnh chạy tới đâu, ứng viên đã lưu |
 | `list_products` | Sản phẩm: giá, trạng thái, đánh giá, tồn kho; `low_stock_only` = món sắp hết |
 | `search_customers`, `get_customer` | Tìm khách; sổ khách gọn (tóm tắt, quan tâm, ghi chú, đơn gần nhất, nhắc mua lại) |
 | `content_board` | Nội dung từng món / đợt trên từng kênh + số liệu bài |
@@ -52,7 +52,9 @@ Mọi kết quả là JSON gọn, có `link` mở thẳng trên bàn làm việc
 | Công cụ | Làm gì |
 |---|---|
 | `cmd_<lệnh>` | Mỗi lệnh bằng lời đã đăng ký (`control.intent`) thành một công cụ, tự thêm khi có lệnh mới. Hiện có: `cmd_control_pending_summary`, `cmd_control_ai_cost` (chi phí AI tháng này so với trần), `cmd_control_set_autonomy` (**đổi mức tự chủ của AI**, chỉ chị), `cmd_sourcing_new_brief`, `cmd_content_compose_for_product` (soạn nháp, bài vẫn chờ duyệt), `cmd_catalog_open_drop` (vào Chờ duyệt), `cmd_catalog_close_drop` (theo mức tự chủ, chỉ chị), `cmd_crm_find_customer`, `cmd_orders_summary`, `cmd_finance_verify_backup` (chỉ chị, chỉ kiểm) |
-| `add_candidate_by_link` | Thêm ứng viên từ link trang sản phẩm (đường «Dán link» của Săn hàng) |
+| `add_candidate_by_link` | Thêm ứng viên từ link trang sản phẩm (đường «Dán link»: máy chủ đọc trang — sàn bắt captcha thì lỗi, dùng `send_to_hangchon`) |
+| `clip_match` | (đọc) Link này đã là ứng viên chưa — so theo sàn + mã món (offer 1688, id Taobao, ASIN, mã Rakuten): tên, đề, giai đoạn, điểm, link |
+| `send_to_hangchon` | «Gửi sang Hàng Chọn» qua chat: Claude gửi dữ liệu trang nó đang có (chị dán, Claude đọc link / tab Chrome của chị) — cùng đường `POST /api/desk/sourcing/clip` với nút trên thanh dấu trang, máy chủ không đọc trang. `mode`: `update` (món đã có: số mới thắng, giữ tên tiếng Việt, điểm, giai đoạn, đề) · `brief` + `brief_id` · `standalone`; bỏ trống thì có sẵn → cập nhật, chưa có → báo Claude hỏi chị. Trả trường đã điền / còn thiếu, ảnh nhận / bị bỏ (kèm lý do), link ứng viên |
 | `find_by_image` | Tìm bằng ảnh từ **link ảnh https** (đường «Tìm bằng ảnh»). Ảnh chị dán thẳng vào khung chat Claude không chuyển sang được; cần link ảnh |
 
 Không có công cụ đăng bài, trả lời khách, hoàn tiền, duyệt, xoá, đổi khoá hay cài đặt (trừ mức tự chủ, vốn là lệnh bằng lời
