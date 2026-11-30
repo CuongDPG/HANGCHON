@@ -11,7 +11,8 @@ describe("nơi xem của ô «Hôm nay»", () => {
     expect(seenFor("/desk/don-hang/abc", null)).toBeUndefined();
     expect(seenFor("/desk/don-hang/van-hanh", null)).toBe("cash");
     expect(seenFor("/desk/don-hang/van-hanh", "tien")).toBe("cash");
-    expect(seenFor("/desk/don-hang/van-hanh", "ton")).toBeUndefined();
+    expect(seenFor("/desk/don-hang/van-hanh", "ton")).toBe("stock");
+    expect(seenFor("/desk/don-hang/van-hanh", "doi-tra")).toBeUndefined();
     expect(seenFor("/desk/nhap-hang", "lo-hang")).toBe("inbound");
     expect(seenFor("/desk/nhap-hang", null)).toBeUndefined();
     expect(seenFor("/desk", null)).toBeUndefined();

@@ -193,7 +193,7 @@ STAT_GROUPS: list[tuple[StatGroup, list[str]]] = [
      ["sourcing.new_candidates", "sourcing.active_briefs", "sourcing.open_demand", "selection.sample", "selection.trial"]),
     (StatGroup(key="supply", label="Nhập hàng"), ["supply.arriving", "supply.missing_docs"]),
     (StatGroup(key="catalog", label="Sản phẩm & Nội dung"),
-     ["catalog.on_shelf", "catalog.open_drops", "catalog.pending_reviews", "catalog.find_threshold",
+     ["catalog.on_shelf", "orders.low_stock", "catalog.open_drops", "catalog.pending_reviews", "catalog.find_threshold",
       "content.pending", "content.today", "content.tiktok"]),
     (StatGroup(key="orders", label="Đơn hàng & Khách"), ["orders.waiting_payment", "orders.to_ship", "crm.reorder_due"]),
     (StatGroup(key="money", label="Tiền & Sổ sách"), ["orders.cash_today", "finance.month_revenue"]),

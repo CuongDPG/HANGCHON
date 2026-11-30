@@ -270,6 +270,19 @@ async def _stats(db: AsyncSession) -> list[control.Stat]:
     ]  # fmt: skip
 
 
+@control.stat_provider("orders.stock", order=45)
+async def _stock_stats(db: AsyncSession) -> list[control.Stat]:
+    from app.modules.control.models import AIActivity
+    from app.modules.orders.drops import LOW_STOCK_ACTION, inventory_rows
+
+    low = sum(1 for r in await inventory_rows(db) if r.low)
+    return [
+        control.Stat(key="orders.low_stock", label="Tồn kho sắp hết", value=low, href="/desk/don-hang/van-hanh?tab=ton", order=45,
+                     seen="stock", new_q=lambda since: select(func.count()).where(
+                         AIActivity.action == LOW_STOCK_ACTION, AIActivity.undone_at.is_(None), AIActivity.created_at > since)),
+    ]  # fmt: skip
+
+
 # ---- lệnh bằng lời (i6) --------------------------------------------------------------------------------------------
 
 

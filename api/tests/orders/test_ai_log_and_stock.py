@@ -251,6 +251,9 @@ async def test_inventory_opening_adjust_threshold(client: httpx.AsyncClient, own
     assert r.json()["low_stock_threshold"] == 8 and r.json()["threshold_is_default"] is False and r.json()["low"]
     acts = await _activities("orders.restock_alert")
     assert len(acts) == 1  # chạm ngưỡng mới → báo chị (AI tự làm)
+    today = (await owner_client.get("/api/desk/control/today")).json()
+    tile = next(t for t in today["stats"] if t["key"] == "orders.low_stock")
+    assert tile["value"] == 1 and tile["new"] == 1 and tile["group"] == "catalog"
     r = await owner_client.patch(f"/api/desk/orders/inventory/{iid}", json={"low_stock_threshold": None})
     assert r.json()["threshold_is_default"] is True and r.json()["low_stock_threshold"] == 3
     moves = (await owner_client.get(f"/api/desk/orders/inventory/{iid}/movements")).json()

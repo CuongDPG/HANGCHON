@@ -10,6 +10,7 @@ export const SEEN_ROUTES: readonly SeenRoute[] = [
   { seen: "ai", path: "/desk/tro-giup-ai/nhat-ky", notTab: ["luu-vet"] },
   { seen: "orders", path: "/desk/don-hang" },
   { seen: "cash", path: "/desk/don-hang/van-hanh", tab: [null, "tien"] },
+  { seen: "stock", path: "/desk/don-hang/van-hanh", tab: ["ton"] },
   { seen: "inbox", path: "/desk/khach" },
   { seen: "reorder", path: "/desk/khach/nhac-mua-lai" },
   { seen: "sourcing", path: "/desk/san-hang" },
