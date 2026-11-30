@@ -182,6 +182,9 @@ class BoardOut(BaseModel):
     no_brief_count: int = 0
 
 
+BoardSort = Literal["manual", "newest", "oldest"]
+
+
 class BoardPrefsIn(BaseModel):
     """Cách bày Bàn chọn (riêng từng người); trường bỏ trống = giữ nguyên.
 
@@ -191,11 +194,13 @@ class BoardPrefsIn(BaseModel):
 
     hidden: list[StageName] | None = Field(default=None, max_length=5)
     order: list[StageName] | None = Field(default=None, max_length=5)
+    sort: dict[StageName, BoardSort] | None = None  # cách xếp thẻ của từng cột; chỉ đổi cột có trong đây
 
 
 class BoardPrefs(BaseModel):
     hidden: list[StageName]
     order: list[StageName]  # luôn đủ 5 cột
+    sort: dict[StageName, BoardSort]  # chỉ ghi cột khác «Tự xếp»
 
 
 class TrialNoteView(TrialNoteOut):

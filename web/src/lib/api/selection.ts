@@ -164,7 +164,7 @@ const B = "/api/desk/selection";
 
 export const selectionKeys = {
   all: ["selection"] as const,
-  board: (q?: string, sort: BoardSortParam = "manual", brief?: string) => ["selection", "board", q ?? "", sort, brief ?? ""] as const,
+  board: (brief?: string, colSort?: string) => ["selection", "board", brief ?? "", colSort ?? ""] as const,
   candidate: (id: string) => ["selection", "candidate", id] as const,
   reasons: ["selection", "reject-reasons"] as const,
   stats: (briefId?: string | null) => ["selection", "rejection-stats", briefId ?? ""] as const,
@@ -183,12 +183,19 @@ function useInvalidateSelection() {
 /** Cách xếp thẻ trong cột: `manual` = thứ tự chị kéo; `newest`/`oldest` = theo lúc thẻ vào cột hiện tại. */
 export type BoardSortParam = "manual" | "newest" | "oldest";
 
-/** `brief`: id đề tìm, hoặc `"none"` = món không thuộc đề nào (lọc ở máy chủ, áp cho cả số đếm từng cột). */
-export function useBoard(q?: string, sort: BoardSortParam = "manual", brief?: string) {
+/** Cách xếp riêng của từng cột; cột không có = `manual`. */
+export type ColumnSorts = Partial<Record<Stage, BoardSortParam>>;
+
+/** `enabled`: đợi cách xếp đã lưu rồi mới tải, để thẻ không nhảy chỗ. `brief`: id đề tìm, hoặc `"none"` = món không thuộc đề nào (lọc ở máy chủ, áp cho cả số đếm từng cột). */
+export function useBoard({ brief, sorts, enabled }: { brief?: string; sorts: ColumnSorts; enabled: boolean }) {
+  const colSort = STAGES.filter((s) => sorts[s] && sorts[s] !== "manual")
+    .map((s) => `${s}:${sorts[s]}`)
+    .join(",");
   return useQuery({
-    queryKey: selectionKeys.board(q, sort, brief),
+    queryKey: selectionKeys.board(brief, colSort),
+    enabled,
     queryFn: () =>
-      api.get<Board>(`${B}/board`, { query: { q: q || undefined, sort: sort === "manual" ? undefined : sort, brief: brief || undefined } }),
+      api.get<Board>(`${B}/board`, { query: { brief: brief || undefined, col_sort: colSort || undefined } }),
     placeholderData: keepPreviousData,
   });
 }
@@ -197,16 +204,16 @@ export function useBoard(q?: string, sort: BoardSortParam = "manual", brief?: st
 
 const boardPrefsKey = ["selection-prefs", "board"] as const;
 /** `hidden`: cột thu gọn; `order`: thứ tự hiển thị cột (luôn đủ 5, chỉ là cách bày — không đổi luồng chuyển cột). */
-export type BoardPrefs = { hidden: Stage[]; order: Stage[] };
+export type BoardPrefs = { hidden: Stage[]; order: Stage[]; sort: ColumnSorts };
 
-/** Cột đang thu gọn; `undefined` = đang tải (vẽ đủ cột). */
+/** Cách bày bàn chọn; `data` chưa có = đang tải hoặc lỗi (vẽ theo mặc định). */
 export function useBoardPrefs() {
   return useQuery({
     queryKey: boardPrefsKey,
     queryFn: () => api.get<BoardPrefs>(`${B}/board/prefs`),
     staleTime: 5 * 60_000,
     meta: { silentError: true },
-  }).data;
+  });
 }
 
 /** Lưu cột thu gọn và/hoặc thứ tự cột (`order: []` = về mặc định). Đổi ngay trên giao diện, lỗi thì trả lại như cũ. */
@@ -221,6 +228,7 @@ export function useSaveBoardPrefs() {
       qc.setQueryData<BoardPrefs>(boardPrefsKey, {
         hidden: patch.hidden ?? prev?.hidden ?? [],
         order: patch.order ? (patch.order.length ? patch.order : [...STAGES]) : (prev?.order ?? [...STAGES]),
+        sort: { ...prev?.sort, ...patch.sort },
       });
       return { prev };
     },

@@ -150,8 +150,17 @@ async def get_board(
     brief: Annotated[
         uuid.UUID | Literal["none"] | None, Query(description="Id đề tìm, hoặc `none` = không thuộc đề")
     ] = None,
+    col_sort: Annotated[
+        str | None,
+        Query(
+            pattern=r"^(candidate|sample|trial|selected|rejected):(manual|newest|oldest)"
+            r"(,(candidate|sample|trial|selected|rejected):(manual|newest|oldest))*$",
+            description="Cách xếp riêng từng cột, vd. `candidate:newest,trial:oldest`; cột thiếu theo `sort`",
+        ),
+    ] = None,
 ) -> dict:
-    return await service.board(db, q, sort, brief)
+    cols = dict(x.split(":") for x in col_sort.split(",")) if col_sort else None
+    return await service.board(db, q, sort, brief, cols)
 
 
 @router.get(
@@ -165,7 +174,7 @@ async def get_board_prefs(user: CurrentUser, db: DbSession) -> dict:
     "/board/prefs", response_model=BoardPrefs, summary="Thu gọn / mở / xếp thứ tự cột Bàn chọn (riêng từng người)"
 )
 async def update_board_prefs(body: BoardPrefsIn, user: CurrentUser, db: DbSession) -> dict:
-    return await service.set_board_prefs(db, user, body.hidden, body.order)
+    return await service.set_board_prefs(db, user, body.hidden, body.order, body.sort)
 
 
 @router.get("/settings", response_model=SelectionSettings)

@@ -98,29 +98,46 @@ test("kanban 5 cột trên máy tính, nhập hàng mở được", async ({ pag
   await expect(page.getByText("Xưởng inox Phật Sơn (ví dụ)")).toBeVisible();
 });
 
-test("xếp thẻ theo thời gian, nhớ trên URL, thả trong cột mời về «Tự xếp»", async ({ page }, info) => {
+test("xếp thẻ theo từng cột: nhớ khi tải lại, cột khác giữ nguyên, thả trong cột mời về «Tự xếp»", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Kéo thả chỉ có trên máy tính");
   test.skip(!(await login(page.request)), "API chưa chạy hoặc chưa có dữ liệu mẫu");
+  const reset = () =>
+    page.request.patch("/api/desk/selection/board/prefs", { data: { sort: { candidate: "manual", trial: "manual" } } });
+  await reset();
+  try {
+    await page.goto("/desk/ban-chon");
+    const main = page.getByRole("main");
+    const saved = page.waitForResponse((r) => r.url().includes("/selection/board/prefs") && r.request().method() === "PATCH");
+    const newest = page.waitForResponse((r) => decodeURIComponent(r.url()).includes("col_sort=candidate:newest"));
+    await main.getByRole("button", { name: "Xếp cột Ứng viên: Tự xếp" }).click();
+    await page.getByRole("menuitemradio", { name: "Mới nhất" }).click();
+    await Promise.all([saved, newest]);
+    await page.reload();
+    await expect(main.getByRole("button", { name: "Xếp cột Ứng viên: Mới nhất" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Xếp cột Đang thử: Tự xếp" })).toBeVisible();
+
+    // thả một thẻ xuống dưới trong cùng cột → không đổi chỗ, thông báo kèm nút chuyển về «Tự xếp»
+    const cards = main.getByRole("region", { name: "Ứng viên" }).locator("[data-card-id]");
+    await expect(cards.nth(2)).toBeVisible();
+    await cards.first().dragTo(cards.nth(2), { targetPosition: { x: 20, y: 60 } });
+    await page.getByRole("button", { name: "Chuyển sang Tự xếp" }).click();
+    await expect(main.getByRole("button", { name: "Xếp cột Ứng viên: Tự xếp" })).toBeVisible();
+  } finally {
+    await reset();
+  }
+});
+
+test("đầu trang Bàn chọn một hàng, không tràn ngang", async ({ page }, info) => {
+  test.skip(!(await login(page.request)), "API chưa chạy hoặc chưa có dữ liệu mẫu");
   await page.goto("/desk/ban-chon");
-  const main = page.getByRole("main");
-  const sortBox = main.getByRole("combobox", { name: "Xếp thẻ trong cột" });
-  await expect(sortBox).toHaveText(/Tự xếp/);
-
-  const newest = page.waitForResponse((r) => r.url().includes("/selection/board") && r.url().includes("sort=newest"));
-  await sortBox.click();
-  await page.getByRole("option", { name: "Mới nhất" }).click();
-  await newest;
-  await expect(page).toHaveURL(/xep=moi/);
-  await page.reload();
-  await expect(main.getByRole("combobox", { name: "Xếp thẻ trong cột" })).toHaveText(/Mới nhất/);
-
-  // thả một thẻ xuống dưới trong cùng cột → không đổi chỗ, thông báo kèm nút chuyển về «Tự xếp»
-  const cards = main.getByRole("region", { name: "Ứng viên" }).locator("[data-card-id]");
-  await expect(cards.nth(2)).toBeVisible();
-  await cards.first().dragTo(cards.nth(2), { targetPosition: { x: 20, y: 60 } });
-  await page.getByRole("button", { name: "Chuyển sang Tự xếp" }).click();
-  await expect(page).not.toHaveURL(/xep=/);
-  await expect(main.getByRole("combobox", { name: "Xếp thẻ trong cột" })).toHaveText(/Tự xếp/);
+  const header = page.locator("main [data-page-header]");
+  await expect(header.getByRole("button", { name: "Hiện cột" })).toBeVisible();
+  await expect(header.getByRole("combobox", { name: "Đề tìm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Xếp cột/ }).filter({ visible: true }).first()).toBeVisible();
+  const h1 = header.getByRole("heading", { level: 1 });
+  expect(await h1.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/ban-chon-${info.project.name}.png` });
 });
 
 test("lọc theo đề tìm: cả bàn chỉ còn món của đề, URL giữ ?de=", async ({ page }, info) => {

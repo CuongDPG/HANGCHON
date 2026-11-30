@@ -41,6 +41,17 @@ export function Tabs<V extends string>({ value, onChange, items, className, ...a
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
 
+  // tab đang chọn luôn nằm trọn trong tầm nhìn (chỉ cuộn ngang thanh tab, không cuộn trang)
+  useEffect(() => {
+    const bar = ref.current;
+    const el = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !el) return;
+    const b = bar.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.right > b.right - 16) bar.scrollLeft += r.right - b.right + 16;
+    else if (r.left < b.left + 16) bar.scrollLeft -= b.left + 16 - r.left;
+  }, [value]);
+
   function onKeyDown(e: KeyboardEvent) {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();

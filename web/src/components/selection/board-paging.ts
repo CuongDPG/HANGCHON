@@ -14,7 +14,7 @@ export function pageOf<T>(cards: T[], shown: number, total = cards.length) {
   };
 }
 
-/** Cách xếp thẻ trong cột. `manual` = «Tự xếp» (thứ tự chị kéo), mặc định, không ghi lên URL. */
+/** Cách xếp thẻ trong cột. `manual` = «Tự xếp» (thứ tự chị kéo), mặc định. */
 export type BoardSort = BoardSortParam;
 
 export const BOARD_SORT_OPTIONS: { value: BoardSort; label: string }[] = [
@@ -22,23 +22,3 @@ export const BOARD_SORT_OPTIONS: { value: BoardSort; label: string }[] = [
   { value: "newest", label: "Mới nhất" },
   { value: "oldest", label: "Cũ nhất" },
 ];
-
-/** Khoá localStorage nhớ cách xếp trên từng máy. */
-export const BOARD_SORT_KEY = "hangchon.board-sort";
-
-const TO_PARAM: Record<BoardSort, string | null> = { manual: null, newest: "moi", oldest: "cu" };
-
-/** `?xep=moi|cu` → cách xếp; thiếu hoặc lạ thì `null` (để nơi gọi lấy giá trị nhớ trên máy). */
-export function sortFromParam(v: string | null | undefined): BoardSort | null {
-  if (v === "moi") return "newest";
-  if (v === "cu") return "oldest";
-  return null;
-}
-
-export function sortParam(sort: BoardSort): string | null {
-  return TO_PARAM[sort];
-}
-
-export function isBoardSort(v: unknown): v is BoardSort {
-  return v === "manual" || v === "newest" || v === "oldest";
-}

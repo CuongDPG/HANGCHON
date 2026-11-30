@@ -296,9 +296,14 @@ def _board_order(sort: BoardSort) -> tuple[Any, ...]:
 
 
 async def board(
-    db: AsyncSession, q: str | None = None, sort: BoardSort = "manual", brief: uuid.UUID | Literal["none"] | None = None
+    db: AsyncSession,
+    q: str | None = None,
+    sort: BoardSort = "manual",
+    brief: uuid.UUID | Literal["none"] | None = None,
+    col_sort: dict[str, BoardSort] | None = None,
 ) -> dict[str, Any]:
-    """`brief`: chỉ món của một đề tìm, hoặc `"none"` = món không thuộc đề nào (áp cho cả số đếm từng cột)."""
+    """`col_sort`: cách xếp riêng của từng cột, cột không có thì theo `sort`.
+    `brief`: chỉ món của một đề tìm, hoặc `"none"` = món không thuộc đề nào (áp cho cả số đếm từng cột)."""
     live = [Candidate.is_archived.is_(False)]
     if brief == "none":
         live.append(Candidate.brief_id.is_(None))
@@ -326,11 +331,8 @@ async def board(
     )
     columns: dict[str, list[dict[str, Any]]] = {}
     for stage in CandidateStage:
-        rows = list(
-            (
-                await db.execute(stmt.where(Candidate.stage == stage).order_by(*_board_order(sort)).limit(BOARD_LIMIT))
-            ).scalars()
-        )
+        by = _board_order((col_sort or {}).get(stage.value, sort))
+        rows = list((await db.execute(stmt.where(Candidate.stage == stage).order_by(*by).limit(BOARD_LIMIT))).scalars())
         columns[stage.value] = await build_cards(db, rows)
     return {
         "trial_days": await trial_days(db),
@@ -345,6 +347,7 @@ async def board(
 # (`ui.board_order.<user_id>`). Chỉ là thứ tự hiển thị, không đổi ý nghĩa/luồng chuyển cột. Khoá lạ bị bỏ khi đọc.
 BOARD_HIDDEN_PREF = "board_hidden"
 BOARD_ORDER_PREF = "board_order"
+BOARD_SORT_PREF = "board_sort"  # cách xếp thẻ của từng cột, chỉ lưu cột khác «Tự xếp»
 
 
 def _stage_order(order: list[str] | None) -> list[str]:
@@ -353,22 +356,36 @@ def _stage_order(order: list[str] | None) -> list[str]:
     return head + [s for s in STAGES if s not in head]
 
 
-async def board_prefs(db: AsyncSession, user: User) -> dict[str, list[str]]:
+async def board_prefs(db: AsyncSession, user: User) -> dict[str, Any]:
     v = await control.get_user_pref(db, user, BOARD_HIDDEN_PREF)
     hidden = v if isinstance(v, list) else []
     o = await control.get_user_pref(db, user, BOARD_ORDER_PREF)
-    return {"hidden": [s for s in STAGES if s in hidden], "order": _stage_order(o if isinstance(o, list) else None)}
+    s = await control.get_user_pref(db, user, BOARD_SORT_PREF)
+    sort = s if isinstance(s, dict) else {}
+    return {
+        "hidden": [s for s in STAGES if s in hidden],
+        "order": _stage_order(o if isinstance(o, list) else None),
+        "sort": {k: sort[k] for k in STAGES if sort.get(k) in ("newest", "oldest")},
+    }
 
 
 async def set_board_prefs(
-    db: AsyncSession, user: User, hidden: list[str] | None, order: list[str] | None
-) -> dict[str, list[str]]:
+    db: AsyncSession,
+    user: User,
+    hidden: list[str] | None,
+    order: list[str] | None,
+    sort: dict[str, BoardSort] | None = None,
+) -> dict[str, Any]:
     """Trường None = giữ nguyên; `order` rỗng (hoặc trùng mặc định) = về thứ tự mặc định."""
     if hidden is not None:
         await control.set_user_pref(db, user, BOARD_HIDDEN_PREF, [s for s in STAGES if s in hidden] or None)
     if order is not None:
         full = _stage_order(order)
         await control.set_user_pref(db, user, BOARD_ORDER_PREF, None if full == STAGES else full)
+    if sort is not None:
+        merged = {**(await board_prefs(db, user))["sort"], **sort}
+        kept = {k: v for k, v in merged.items() if v != "manual"}
+        await control.set_user_pref(db, user, BOARD_SORT_PREF, kept or None)
     return await board_prefs(db, user)
 
 

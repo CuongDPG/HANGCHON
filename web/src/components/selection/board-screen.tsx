@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Columns3, FoldHorizontal, Mic, Stamp } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowDownWideNarrow, ArrowUp, ArrowUpNarrowWide, Check, Columns3, FoldHorizontal, Mic, Stamp } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type DragEvent } from "react";
+import { useState, type DragEvent } from "react";
 import {
   Button,
   Card,
@@ -12,7 +12,6 @@ import {
   Sheet,
   SkeletonList,
   Tabs,
-  Toolbar,
   notifyInfo,
   notifySuccess,
   type SelectOption,
@@ -37,12 +36,8 @@ import {
 } from "@/lib/api/selection";
 import {
   BOARD_PAGE,
-  BOARD_SORT_KEY,
   BOARD_SORT_OPTIONS,
-  isBoardSort,
   pageOf,
-  sortFromParam,
-  sortParam,
   type BoardSort,
 } from "./board-paging";
 import { CandidateCard, ContentQuickLink } from "./candidate-card";
@@ -85,14 +80,14 @@ export function BoardScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const tabParam = params.get("tab") as Stage | null;
-  // cách xếp: URL (?xep=moi|cu) là nguồn chính; thiếu thì lấy lựa chọn nhớ trên máy này
-  const sort: BoardSort = sortFromParam(params.get("xep")) ?? "manual";
   // lọc theo đề tìm (?de=<id>|none), áp cho cả bàn: món giữ đề của nó khi qua các cột
   const [deParam, setDe] = useUrlParam<string>("de", "");
   const de = deParam === "none" || UUID_RE.test(deParam) ? deParam : "";
-  const { data, isPending, error, refetch } = useBoard(undefined, sort, de || undefined);
   // cột chị thu gọn (riêng từng người, lưu ở máy chủ); đang tải thì vẽ đủ cột
-  const prefs = useBoardPrefs();
+  const { data: prefs, isPending: prefsPending } = useBoardPrefs();
+  // cách xếp thẻ riêng của từng cột (lưu cùng chỗ)
+  const sortOf = (s: Stage): BoardSort => prefs?.sort?.[s] ?? "manual";
+  const { data, isPending, error, refetch } = useBoard({ brief: de || undefined, sorts: prefs?.sort ?? {}, enabled: !prefsPending });
   const hidden = new Set<Stage>(prefs?.hidden ?? []);
   // thứ tự cột chị xếp (chỉ là cách bày, cột vẫn là các bước cũ); cột lạ bỏ, cột thiếu nối cuối
   const order: Stage[] = [...new Set([...(prefs?.order ?? []).filter((s) => STAGES.includes(s)), ...STAGES])];
@@ -145,28 +140,9 @@ export function BoardScreen() {
     savePrefs.mutate({ order: next });
   }
 
-  function setSort(s: BoardSort) {
-    try {
-      window.localStorage.setItem(BOARD_SORT_KEY, s);
-    } catch {
-      // trình duyệt chặn localStorage: vẫn đổi được qua URL
-    }
-    replaceQuery({ xep: sortParam(s) });
+  function setSort(stage: Stage, sort: BoardSort) {
+    savePrefs.mutate({ sort: { [stage]: sort } });
   }
-
-  // vào trang (kể cả quay lại từ menu, trang được giữ ẩn) mà URL không có ?xep: áp cách xếp chị chọn lần trước trên máy này
-  const xepParam = params.get("xep");
-  useEffect(() => {
-    if (xepParam) return;
-    let stored: string | null = null;
-    try {
-      stored = window.localStorage.getItem(BOARD_SORT_KEY);
-    } catch {
-      return;
-    }
-    if (isBoardSort(stored) && stored !== "manual") replaceQuery({ xep: sortParam(stored) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lại khi ?xep đổi
-  }, [xepParam]);
 
   async function moveTo(card: BoardCard, to: Stage, position?: number) {
     if (to === card.stage && position === undefined) return;
@@ -187,11 +163,11 @@ export function BoardScreen() {
     setDragId(null);
     setOver(null);
     if (!card) return;
-    if (card.stage === stage && sort !== "manual") {
+    if (card.stage === stage && sortOf(stage) !== "manual") {
       // đang xếp theo thời gian: không đổi chỗ trong cột được, mời chị chuyển sang «Tự xếp» (thứ tự cũ vẫn giữ nguyên)
       const from = data!.columns[stage].findIndex((c) => c.id === card.id);
       if (index !== undefined && index !== from && index !== from + 1) {
-        notifyInfo("Đang xếp theo thời gian nên chưa đổi chỗ trong cột được.", { label: "Chuyển sang Tự xếp", onClick: () => setSort("manual") });
+        notifyInfo("Cột đang xếp theo thời gian nên chưa đổi chỗ trong cột được.", { label: "Chuyển sang Tự xếp", onClick: () => setSort(stage, "manual") });
       }
       return;
     }
@@ -201,8 +177,8 @@ export function BoardScreen() {
       if (index === undefined || index === from || index === from + 1) return;
       void moveTo(card, stage, index > from ? index - 1 : index);
     } else {
-      // đang xếp theo thời gian thì không ghi vị trí: thẻ nằm theo cách xếp đang chọn
-      const keepPosition = sort === "manual" && stage !== "rejected" && stage !== "selected";
+      // cột đến đang xếp theo thời gian thì không ghi vị trí: thẻ nằm theo cách xếp đang chọn
+      const keepPosition = sortOf(stage) === "manual" && stage !== "rejected" && stage !== "selected";
       void moveTo(card, stage, keepPosition ? index : undefined);
     }
   }
@@ -241,36 +217,30 @@ export function BoardScreen() {
                 Ghi nhanh
               </Button>
             ) : null}
-            <InlineSelect appearance="inline" aria-label="Xếp thẻ trong cột" value={sort} onChange={setSort} options={BOARD_SORT_OPTIONS} />
+            {data ? (
+              <>
+                <ColumnsMenu
+                  order={order}
+                  hidden={hidden}
+                  counts={data.counts}
+                  onToggle={toggleColumn}
+                  onMove={moveColumn}
+                  onReset={() => savePrefs.mutate({ order: [] })}
+                />
+                <InlineSelect
+                  appearance="inline"
+                  align="end"
+                  aria-label="Đề tìm"
+                  value={de}
+                  onChange={setDe}
+                  options={briefOptions(data, de)}
+                  className="max-w-32 md:max-w-80 [&>button]:max-w-full"
+                />
+              </>
+            ) : null}
           </>
         }
       />
-
-      {data ? (
-        <Toolbar
-          end={
-            <>
-              <ColumnsMenu
-                order={order}
-                hidden={hidden}
-                counts={data.counts}
-                onToggle={toggleColumn}
-                onMove={moveColumn}
-                onReset={() => savePrefs.mutate({ order: [] })}
-              />
-              <InlineSelect
-                appearance="inline"
-                align="end"
-                aria-label="Đề tìm"
-                value={de}
-                onChange={setDe}
-                options={briefOptions(data, de)}
-                className="max-w-[13rem] md:max-w-80 [&>button]:max-w-full"
-              />
-            </>
-          }
-        />
-      ) : null}
 
       {isPending ? (
         <SkeletonList rows={4} />
@@ -289,20 +259,25 @@ export function BoardScreen() {
         <>
           {/* Điện thoại: tab */}
           <div className="flex flex-col gap-3 md:hidden">
-            <Tabs
-              aria-label="Cột của bàn chọn"
-              value={tab}
-              onChange={setTab}
-              items={tabStages.map((s) => ({ value: s, label: STAGE_LABELS[s], count: data.counts[s] }))}
-            />
+            <div className="flex items-center gap-1">
+              <div className="mr-3 min-w-0 flex-1">
+                <Tabs
+                  aria-label="Cột của bàn chọn"
+                  value={tab}
+                  onChange={setTab}
+                  items={tabStages.map((s) => ({ value: s, label: STAGE_LABELS[s], count: data.counts[s] }))}
+                />
+              </div>
+              <SortMenu stage={tab} sort={sortOf(tab)} onChange={setSort} />
+            </div>
             {tab === "rejected" ? <RejectionSummary /> : null}
-            <Column cards={data.columns[tab]} total={data.counts[tab]} stage={tab} sort={sort} shown={shownOf(tab)} onMore={() => showMore(tab)} />
+            <Column cards={data.columns[tab]} total={data.counts[tab]} stage={tab} sort={sortOf(tab)} shown={shownOf(tab)} onMore={() => showMore(tab)} />
           </div>
 
           {/* Máy tính: kanban kéo thả */}
           <div className="-mx-4 overflow-x-auto px-4 max-md:hidden md:mx-0 md:px-0">
             <div className="flex gap-2">
-              {order.map((s) => {
+              {order.map((s, col) => {
                 const page = pageOf(data.columns[s], shownOf(s), data.counts[s]);
                 if (hidden.has(s)) {
                   // cột thu gọn: dải dọc hẹp còn tên + số, bấm để mở lại; vẫn thả thẻ vào được
@@ -360,6 +335,7 @@ export function BoardScreen() {
                         {STAGE_LABELS[s]}
                         <span className="rounded-sm bg-surface px-1.5 text-[12px] tabular-nums">{data.counts[s]}</span>
                       </h2>
+                      <SortMenu stage={s} sort={sortOf(s)} onChange={setSort} align={col < 2 ? "start" : "end"} compact />
                       <button
                         type="button"
                         aria-expanded
@@ -373,10 +349,10 @@ export function BoardScreen() {
                     </div>
                     {s === "rejected" ? <RejectionSummary compact /> : null}
                     {/* tên cột + số luôn hiện; danh sách cuộn riêng trong cột */}
-                    <div data-column-list className="-mx-1.5 flex max-h-[calc(100dvh-11rem)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-0.5">
+                    <div data-column-list className="-mx-1.5 flex max-h-[calc(100dvh-7.75rem)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-0.5">
                       {page.visible.map((c, i) => (
                         <div key={c.id} className="relative">
-                          {over?.stage === s && over.index === i && dragId && sort === "manual" ? (
+                          {over?.stage === s && over.index === i && dragId && sortOf(s) === "manual" ? (
                             <div aria-hidden className="absolute -top-1.5 right-1 left-1 h-0.5 rounded-full bg-accent" />
                           ) : null}
                           <CandidateCard
@@ -394,7 +370,7 @@ export function BoardScreen() {
                         </div>
                       ))}
                       {!data.columns[s].length ? <p className="px-1 py-4 text-[13px] text-ink-3">{EMPTY[s]}</p> : null}
-                      <MoreCards more={page.more} notLoaded={page.notLoaded} sort={sort} onMore={() => showMore(s)} compact />
+                      <MoreCards more={page.more} notLoaded={page.notLoaded} sort={sortOf(s)} onMore={() => showMore(s)} compact />
                     </div>
                   </section>
                 );
@@ -467,13 +443,13 @@ function ColumnsMenu({
       trigger={(open) => (
         <span
           className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold text-accent transition-colors hover:bg-accent-wash",
+            "inline-flex h-9 items-center gap-1.5 rounded-md px-1.5 text-[14px] font-semibold text-accent transition-colors hover:bg-accent-wash",
             open && "bg-accent-wash",
           )}
         >
           <Columns3 className="size-4" aria-hidden />
-          Cột
-          {hidden.size ? <span className="text-ink-2 tabular-nums">{STAGES.length - hidden.size}/{STAGES.length}</span> : null}
+          <span className="max-md:hidden">Cột</span>
+          {hidden.size ? <span className="text-ink-2 tabular-nums max-md:hidden">{STAGES.length - hidden.size}/{STAGES.length}</span> : null}
         </span>
       )}
     >
@@ -499,6 +475,60 @@ function ColumnsMenu({
       <button type="button" role="menuitem" tabIndex={-1} disabled={isDefault} onClick={onReset} className={MENU_ITEM}>
         Về mặc định
       </button>
+    </Menu>
+  );
+}
+
+const SORT_ICONS = { manual: ArrowDownUp, newest: ArrowDownWideNarrow, oldest: ArrowUpNarrowWide } as const;
+
+/** Nút nhỏ ở đầu cột: cách xếp thẻ của riêng cột đó; khác «Tự xếp» thì icon đổi màu. */
+function SortMenu({
+  stage,
+  sort,
+  onChange,
+  align = "end",
+  compact = false,
+}: {
+  stage: Stage;
+  sort: BoardSort;
+  onChange: (s: Stage, sort: BoardSort) => void;
+  align?: "start" | "end";
+  compact?: boolean;
+}) {
+  const Icon = SORT_ICONS[sort];
+  const label = BOARD_SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "";
+  return (
+    <Menu
+      label={`Xếp cột ${STAGE_LABELS[stage]}: ${label}`}
+      align={align}
+      trigger={(open) => (
+        <span
+          title={`Xếp: ${label}`}
+          className={cn(
+            "grid place-items-center rounded-sm hover:bg-soft-2",
+            compact ? "size-5" : "size-9",
+            sort === "manual" ? "text-ink-3 hover:text-ink" : "text-accent",
+            open && "bg-soft-2",
+          )}
+        >
+          <Icon className={compact ? "size-3.5" : "size-4"} aria-hidden />
+        </span>
+      )}
+    >
+      {BOARD_SORT_OPTIONS.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="menuitemradio"
+          aria-checked={o.value === sort}
+          tabIndex={-1}
+          onClick={() => onChange(stage, o.value)}
+          className={MENU_ITEM}
+        >
+          <Check className={cn("text-accent!", o.value !== sort && "invisible")} aria-hidden />
+          {o.label}
+        </button>
+      ))}
     </Menu>
   );
 }

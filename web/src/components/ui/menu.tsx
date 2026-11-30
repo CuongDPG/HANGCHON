@@ -68,7 +68,7 @@ export function Menu({
 
   const items = () =>
     Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])') ?? [],
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled]), [role="menuitemradio"]:not([disabled])') ?? [],
     );
   const focusAt = (i: number) => {
     const list = items();
@@ -147,7 +147,7 @@ export function Menu({
           onKeyDown={onMenuKey}
           // bấm một mục (link điều hướng / đăng xuất) thì đóng menu
           onClick={(e) => {
-            if ((e.target as HTMLElement).closest('[role="menuitem"]')) setOpen(false);
+            if ((e.target as HTMLElement).closest('[role="menuitem"], [role="menuitemradio"]')) setOpen(false);
           }}
           style={pos}
           className="fixed z-30 flex max-h-[calc(100dvh-80px)] min-w-56 flex-col overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-pop"
