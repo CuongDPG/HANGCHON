@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Stamp } from "lucide-react";
+import { Check, Columns3, FoldHorizontal, Mic, Stamp } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type DragEvent } from "react";
 import {
@@ -12,17 +12,24 @@ import {
   Sheet,
   SkeletonList,
   Tabs,
+  Toolbar,
   notifyInfo,
   notifySuccess,
+  type SelectOption,
 } from "@/components/ui";
+import { Menu, MENU_ITEM } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
+import { useUrlParam } from "@/lib/use-url-param";
 import { SELECTION_SETTINGS } from "@/lib/desk-sections";
 import {
   STAGES,
   STAGE_LABELS,
   useBoard,
+  useBoardPrefs,
   useMoveStage,
+  useSaveBoardPrefs,
   useRejectionStats,
+  type Board,
   type BoardCard,
   type Decision,
   type Stage,
@@ -51,16 +58,40 @@ const EMPTY: Record<Stage, string> = {
   rejected: "Món đã loại, kèm lý do cho trang Hồ sơ chọn.",
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Lựa chọn bộ lọc «Đề tìm»: tất cả · từng đề đang có món trên bàn · không thuộc đề. */
+function briefOptions(data: Board, de: string): SelectOption[] {
+  const short = (t: string) => (t.length > 32 ? `${t.slice(0, 31)}…` : t);
+  const opts: SelectOption[] = [
+    { value: "", label: "Tất cả đề" },
+    ...data.briefs.map((b) => ({ value: b.id, label: `${short(b.title)} (${b.count})` })),
+  ];
+  if (de && de !== "none" && !data.briefs.some((b) => b.id === de)) opts.push({ value: de, label: "Đề đang chọn (0)" });
+  if (data.no_brief_count || de === "none") opts.push({ value: "none", label: `Không thuộc đề (${data.no_brief_count})` });
+  return opts;
+}
+
 /** Bảng chọn (c1): tab trên điện thoại, kanban kéo thả trên máy tính. */
 export function BoardScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const tabParam = params.get("tab") as Stage | null;
-  const tab: Stage = tabParam && STAGES.includes(tabParam) ? tabParam : "trial";
   // cách xếp: URL (?xep=moi|cu) là nguồn chính; thiếu thì lấy lựa chọn nhớ trên máy này
   const sort: BoardSort = sortFromParam(params.get("xep")) ?? "manual";
-  const { data, isPending, error, refetch } = useBoard(undefined, sort);
+  // lọc theo đề tìm (?de=<id>|none), áp cho cả bàn: món giữ đề của nó khi qua các cột
+  const [deParam, setDe] = useUrlParam<string>("de", "");
+  const de = deParam === "none" || UUID_RE.test(deParam) ? deParam : "";
+  const { data, isPending, error, refetch } = useBoard(undefined, sort, de || undefined);
+  // cột chị thu gọn (riêng từng người, lưu ở máy chủ); đang tải thì vẽ đủ cột
+  const hidden = new Set<Stage>(useBoardPrefs()?.hidden ?? []);
+  const savePrefs = useSaveBoardPrefs();
+  const visibleStages = STAGES.filter((s) => !hidden.has(s));
+  const tabWanted: Stage = tabParam && STAGES.includes(tabParam) ? tabParam : "trial";
+  // điện thoại: cột thu gọn không có tab; mở thẳng bằng ?tab= thì vẫn hiện
+  const tab: Stage = !hidden.has(tabWanted) || tabParam === tabWanted ? tabWanted : (visibleStages[0] ?? tabWanted);
+  const tabStages = STAGES.filter((s) => !hidden.has(s) || s === tab);
   const move = useMoveStage();
   const [rejecting, setRejecting] = useState<BoardCard | null>(null);
   const [selectedDecision, setSelectedDecision] = useState<Decision | null>(null);
@@ -83,6 +114,16 @@ export function BoardScreen() {
 
   function setTab(t: Stage) {
     replaceQuery({ tab: t });
+  }
+
+  function toggleColumn(s: Stage) {
+    const hide = !hidden.has(s);
+    savePrefs.mutate({ hidden: STAGES.filter((x) => (x === s ? hide : hidden.has(x))) });
+    // điện thoại: đang ở tab vừa thu gọn thì sang cột kế còn hiện (máy tính không dùng ?tab)
+    if (hide && s === tab && window.matchMedia("(max-width: 767px)").matches) {
+      const next = STAGES.find((x) => x !== s && !hidden.has(x));
+      if (next) setTab(next);
+    }
   }
 
   function setSort(s: BoardSort) {
@@ -186,6 +227,25 @@ export function BoardScreen() {
         }
       />
 
+      {data ? (
+        <Toolbar
+          end={
+            <>
+              <ColumnsMenu hidden={hidden} counts={data.counts} onToggle={toggleColumn} />
+              <InlineSelect
+                appearance="inline"
+                align="end"
+                aria-label="Đề tìm"
+                value={de}
+                onChange={setDe}
+                options={briefOptions(data, de)}
+                className="max-w-[13rem] md:max-w-80 [&>button]:max-w-full"
+              />
+            </>
+          }
+        />
+      ) : null}
+
       {isPending ? (
         <SkeletonList rows={4} />
       ) : error ? (
@@ -207,7 +267,7 @@ export function BoardScreen() {
               aria-label="Cột của bàn chọn"
               value={tab}
               onChange={setTab}
-              items={STAGES.map((s) => ({ value: s, label: STAGE_LABELS[s], count: data.counts[s] }))}
+              items={tabStages.map((s) => ({ value: s, label: STAGE_LABELS[s], count: data.counts[s] }))}
             />
             {tab === "rejected" ? <RejectionSummary /> : null}
             <Column cards={data.columns[tab]} total={data.counts[tab]} stage={tab} sort={sort} shown={shownOf(tab)} onMore={() => showMore(tab)} />
@@ -215,9 +275,46 @@ export function BoardScreen() {
 
           {/* Máy tính: kanban kéo thả */}
           <div className="-mx-4 overflow-x-auto px-4 max-md:hidden md:mx-0 md:px-0">
-            <div className="grid min-w-[880px] grid-cols-5 gap-2">
+            <div className="flex gap-2">
               {STAGES.map((s) => {
                 const page = pageOf(data.columns[s], shownOf(s), data.counts[s]);
+                if (hidden.has(s)) {
+                  // cột thu gọn: dải dọc hẹp còn tên + số, bấm để mở lại; vẫn thả thẻ vào được
+                  return (
+                    <section
+                      key={s}
+                      aria-label={STAGE_LABELS[s]}
+                      data-collapsed
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (over?.stage !== s) setOver({ stage: s, index: data.columns[s].length });
+                      }}
+                      onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
+                      }}
+                      onDrop={(e) => onDrop(e, s)}
+                      className={cn(
+                        "flex min-h-80 w-10 shrink-0 rounded-md bg-soft/60 transition-colors",
+                        over?.stage === s && dragId && "bg-accent-wash outline-2 outline-dashed outline-accent/40",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={false}
+                        aria-label={`Mở cột ${STAGE_LABELS[s]} (${data.counts[s]})`}
+                        title={`Mở cột ${STAGE_LABELS[s]}`}
+                        onClick={() => toggleColumn(s)}
+                        className="flex w-full flex-col items-center gap-2 rounded-md py-2 text-ink-2 hover:bg-soft-2 hover:text-ink"
+                      >
+                        <span className="rounded-sm bg-surface px-1.5 text-[12px] tabular-nums">{data.counts[s]}</span>
+                        <span className="font-sans text-[13px] font-semibold tracking-[0.06em] whitespace-nowrap uppercase [writing-mode:vertical-rl]">
+                          {STAGE_LABELS[s]}
+                        </span>
+                      </button>
+                    </section>
+                  );
+                }
                 return (
                   <section
                     key={s}
@@ -228,14 +325,26 @@ export function BoardScreen() {
                     }}
                     onDrop={(e) => onDrop(e, s)}
                     className={cn(
-                      "flex min-h-80 min-w-0 flex-col gap-2 rounded-md bg-soft/60 p-1.5 transition-colors",
+                      "flex min-h-80 min-w-[168px] flex-1 basis-0 flex-col gap-2 rounded-md bg-soft/60 p-1.5 transition-colors",
                       over?.stage === s && dragId && "bg-accent-wash outline-2 outline-dashed outline-accent/40",
                     )}
                   >
-                    <h2 className="flex items-center justify-between px-1 pt-1 font-sans text-[13px] font-semibold tracking-[0.06em] text-ink-2 uppercase">
-                      {STAGE_LABELS[s]}
-                      <span className="rounded-sm bg-surface px-1.5 text-[12px] tabular-nums">{data.counts[s]}</span>
-                    </h2>
+                    <div className="flex items-center gap-1 pt-1 pl-1">
+                      <h2 className="flex min-w-0 flex-1 items-center justify-between font-sans text-[13px] font-semibold tracking-[0.06em] text-ink-2 uppercase">
+                        {STAGE_LABELS[s]}
+                        <span className="rounded-sm bg-surface px-1.5 text-[12px] tabular-nums">{data.counts[s]}</span>
+                      </h2>
+                      <button
+                        type="button"
+                        aria-expanded
+                        aria-label={`Thu gọn cột ${STAGE_LABELS[s]}`}
+                        title="Thu gọn cột"
+                        onClick={() => toggleColumn(s)}
+                        className="grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-soft-2 hover:text-ink"
+                      >
+                        <FoldHorizontal className="size-3.5" aria-hidden />
+                      </button>
+                    </div>
                     {s === "rejected" ? <RejectionSummary compact /> : null}
                     {/* tên cột + số luôn hiện; danh sách cuộn riêng trong cột */}
                     <div data-column-list className="-mx-1.5 flex max-h-[calc(100dvh-11rem)] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-0.5">
@@ -287,6 +396,44 @@ export function BoardScreen() {
         ) : null}
       </Sheet>
     </div>
+  );
+}
+
+/** Menu «Cột»: hiện/thu gọn từng cột của bàn chọn (đánh dấu = đang hiện). */
+function ColumnsMenu({ hidden, counts, onToggle }: { hidden: Set<Stage>; counts: Record<Stage, number>; onToggle: (s: Stage) => void }) {
+  return (
+    <Menu
+      label="Hiện cột"
+      align="end"
+      trigger={(open) => (
+        <span
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-[14px] font-semibold text-accent transition-colors hover:bg-accent-wash",
+            open && "bg-accent-wash",
+          )}
+        >
+          <Columns3 className="size-4" aria-hidden />
+          Cột
+          {hidden.size ? <span className="text-ink-2 tabular-nums">{STAGES.length - hidden.size}/{STAGES.length}</span> : null}
+        </span>
+      )}
+    >
+      {STAGES.map((s) => (
+        <button
+          key={s}
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={!hidden.has(s)}
+          tabIndex={-1}
+          onClick={() => onToggle(s)}
+          className={MENU_ITEM}
+        >
+          <Check className={cn("text-accent!", hidden.has(s) && "invisible")} aria-hidden />
+          <span className="flex-1">{STAGE_LABELS[s]}</span>
+          <span className="text-[13px] text-ink-2 tabular-nums">{counts[s]}</span>
+        </button>
+      ))}
+    </Menu>
   );
 }
 

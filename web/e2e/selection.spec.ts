@@ -122,3 +122,75 @@ test("xếp thẻ theo thời gian, nhớ trên URL, thả trong cột mời v�
   await expect(page).not.toHaveURL(/xep=/);
   await expect(main.getByRole("combobox", { name: "Xếp thẻ trong cột" })).toHaveText(/Tự xếp/);
 });
+
+test("lọc theo đề tìm: cả bàn chỉ còn món của đề, URL giữ ?de=", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Kanban chỉ có trên máy tính");
+  test.skip(!(await login(page.request)), "API chưa chạy hoặc chưa có dữ liệu mẫu");
+  const all = await (await page.request.get("/api/desk/selection/board")).json();
+  const total = Object.values(all.counts as Record<string, number>).reduce((a, b) => a + b, 0);
+  const briefs = all.briefs as { id: string; title: string; count: number }[];
+  const at = briefs.findIndex((b) => b.count > 0 && b.count < total);
+  const brief = briefs[at];
+  expect(brief, "dữ liệu mẫu có ít nhất hai đề trên bàn").toBeTruthy();
+
+  await page.goto("/desk/ban-chon");
+  const main = page.getByRole("main");
+  const box = main.getByRole("combobox", { name: "Đề tìm" });
+  await expect(box).toHaveText(/Tất cả đề/);
+  await box.click();
+  const prefix = brief!.title.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // đề trùng tên được (AI thử đặt tên giống nhau): chọn theo vị trí, sau «Tất cả đề»
+  await page.getByRole("option").nth(at + 1).click();
+  await expect(page).toHaveURL(new RegExp(`de=${brief!.id}`));
+  await page.reload();
+  await expect(main.getByRole("combobox", { name: "Đề tìm" })).toHaveText(new RegExp(`^${prefix}`));
+
+  // mọi thẻ đang hiện (ở mọi cột) đều thuộc đề đã chọn
+  const mine = await (await page.request.get(`/api/desk/selection/board?brief=${brief!.id}`)).json();
+  const ids = new Set(Object.values(mine.columns as Record<string, { id: string }[]>).flat().map((c) => c.id));
+  const cards = main.locator("[data-card-id]:visible");
+  await expect(cards.first()).toBeVisible();
+  const shown = await cards.evaluateAll((els) => els.map((e) => e.getAttribute("data-card-id")));
+  expect(shown.length).toBeLessThan(total);
+  expect(shown.every((id) => id && ids.has(id))).toBe(true);
+  await expect(main.getByRole("region", { name: "Ứng viên" }).getByRole("heading", { level: 2 })).toHaveText(
+    `Ứng viên${mine.counts.candidate}`,
+  );
+
+  await main.getByRole("combobox", { name: "Đề tìm" }).click();
+  await page.getByRole("option", { name: "Tất cả đề" }).click();
+  await expect(page).not.toHaveURL(/de=/);
+});
+
+test("thu gọn cột «Đã loại»: tải lại vẫn gọn, bấm dải dọc thì mở lại", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Kanban chỉ có trên máy tính");
+  test.skip(!(await login(page.request)), "API chưa chạy hoặc chưa có dữ liệu mẫu");
+  await page.request.patch("/api/desk/selection/board/prefs", { data: { hidden: [] } });
+  try {
+    await page.goto("/desk/ban-chon");
+    const main = page.getByRole("main");
+    const col = main.getByRole("region", { name: "Đã loại" });
+    const saved = page.waitForResponse((r) => r.url().includes("/selection/board/prefs") && r.request().method() === "PATCH");
+    await col.getByRole("button", { name: "Thu gọn cột Đã loại" }).click();
+    await saved;
+    await expect(col).toHaveAttribute("data-collapsed", "true");
+    expect((await col.boundingBox())!.width).toBeLessThan(48);
+    await expect(col.locator("[data-card-id]")).toHaveCount(0);
+
+    await page.reload();
+    const strip = main.getByRole("button", { name: /^Mở cột Đã loại \(\d+\)$/ });
+    await expect(strip).toBeVisible();
+    // menu «Cột»: bàn phím đi được, «Đã loại» đang bỏ dấu
+    await main.getByRole("button", { name: "Hiện cột" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitemcheckbox", { name: /Đã loại/ })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("menuitemcheckbox", { name: /Ứng viên/ })).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await strip.click();
+    await expect(main.getByRole("region", { name: "Đã loại" })).not.toHaveAttribute("data-collapsed");
+    await expect(main.getByRole("region", { name: "Đã loại" }).getByRole("button", { name: "Thu gọn cột Đã loại" })).toBeVisible();
+  } finally {
+    await page.request.patch("/api/desk/selection/board/prefs", { data: { hidden: [] } });
+  }
+});

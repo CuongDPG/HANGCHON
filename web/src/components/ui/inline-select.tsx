@@ -24,6 +24,8 @@ type InlineSelectProps<V extends string> = {
   disabled?: boolean;
   /** `inline`: gọn như chữ có mũi tên, đặt giữa câu/dòng tiêu đề. `field`: ô như Input. */
   appearance?: "field" | "inline";
+  /** Danh sách mở canh theo mép trái (mặc định) hay mép phải của ô — `end` cho ô nằm sát mép phải màn hình. */
+  align?: "start" | "end";
   /** Nhãn đọc cho trình đọc màn hình khi không có `label`. */
   "aria-label"?: string;
   className?: string;
@@ -43,6 +45,7 @@ export function InlineSelect<V extends string>({
   placeholder = "Chọn…",
   disabled,
   appearance = "field",
+  align = "start",
   className,
   ...aria
 }: InlineSelectProps<V>) {
@@ -174,7 +177,10 @@ export function InlineSelect<V extends string>({
       id={listId}
       role="listbox"
       aria-labelledby={id}
-      className="absolute left-0 top-[calc(100%+4px)] z-30 max-h-72 min-w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-pop"
+      className={cn(
+        "absolute top-[calc(100%+4px)] z-30 max-h-72 min-w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-pop",
+        align === "end" ? "right-0" : "left-0",
+      )}
     >
       {options.map((o, i) => {
         const isSelected = o.value === value;

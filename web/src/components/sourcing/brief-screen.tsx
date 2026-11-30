@@ -21,6 +21,8 @@ import {
   notifySuccess,
 } from "@/components/ui";
 import { AiActionButton } from "@/components/control/command-sheet";
+import { DeskMoreMenu } from "@/components/desk/desk-more-menu";
+import { relatedItems } from "@/components/desk/related-links";
 import { useComparisons, useCreateComparison } from "@/lib/api/assessment";
 import {
   isRunActive,
@@ -166,7 +168,12 @@ export function BriefScreen({ id }: { id: string }) {
         badge={<Badge tone={st.tone}>{st.label}</Badge>}
         title={brief.title}
         actions={
-          brief.candidate_count ? <Seal chosen={brief.selected_count} total={brief.candidate_count} size={36} /> : undefined
+          brief.candidate_count ? (
+            <>
+              <Seal chosen={brief.selected_count} total={brief.candidate_count} size={36} />
+              <DeskMoreMenu items={relatedItems([{ href: `/desk/ban-chon?de=${brief.id}`, label: "Xem trên Bàn chọn" }])} />
+            </>
+          ) : undefined
         }
       />
 

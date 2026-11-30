@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, File, Form, UploadFile, status
+from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from sqlalchemy import select
 
 from app import control
@@ -29,6 +29,7 @@ from app.modules.selection.schemas import (
     ApproveReasonsIn,
     BoardCard,
     BoardOut,
+    BoardPrefs,
     CandidateDetail,
     CategoryLite,
     DecisionView,
@@ -140,8 +141,26 @@ async def _create_note(
 
 
 @router.get("/board", response_model=BoardOut, summary="Bảng chọn (c1)")
-async def get_board(_: CurrentUser, db: DbSession, q: str | None = None, sort: service.BoardSort = "manual") -> dict:
-    return await service.board(db, q, sort)
+async def get_board(
+    _: CurrentUser,
+    db: DbSession,
+    q: str | None = None,
+    sort: service.BoardSort = "manual",
+    brief: Annotated[
+        uuid.UUID | Literal["none"] | None, Query(description="Id đề tìm, hoặc `none` = không thuộc đề")
+    ] = None,
+) -> dict:
+    return await service.board(db, q, sort, brief)
+
+
+@router.get("/board/prefs", response_model=BoardPrefs, summary="Cột Bàn chọn đang thu gọn (riêng từng người)")
+async def get_board_prefs(user: CurrentUser, db: DbSession) -> dict:
+    return await service.board_prefs(db, user)
+
+
+@router.patch("/board/prefs", response_model=BoardPrefs, summary="Thu gọn / mở cột Bàn chọn (riêng từng người)")
+async def update_board_prefs(body: BoardPrefs, user: CurrentUser, db: DbSession) -> dict:
+    return await service.set_board_prefs(db, user, list(body.hidden))
 
 
 @router.get("/settings", response_model=SelectionSettings)

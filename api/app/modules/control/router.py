@@ -441,6 +441,7 @@ async def update_setting(key: str, body: SettingUpdate, user: OwnerUser, db: DbS
             source_profiles.PREFIX,
             service.NAV_PINS_PREFIX,
             service.NAV_ORDER_PREFIX,
+            service.UI_PREF_PREFIX,
         )
     ):  # chỉ sửa qua màn hình riêng
         raise BadRequest("Cài đặt này sửa ở Nội dung → Cài đặt → Kênh bán / Săn hàng → Cài đặt → Nguồn hàng.")

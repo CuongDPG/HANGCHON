@@ -40,10 +40,12 @@ from app.modules.control.service import (
     cancel_pending,
     get_level,
     get_setting,
+    get_user_pref,
     propose,
     return_item,
     set_level,
     set_setting,
+    set_user_pref,
     undo,
 )
 
@@ -67,6 +69,7 @@ __all__ = [
     "cancel_pending",
     "get_level",
     "get_setting",
+    "get_user_pref",
     "handler",
     "intent",
     "match_names",
@@ -77,6 +80,7 @@ __all__ = [
     "return_item",
     "set_level",
     "set_setting",
+    "set_user_pref",
     "stat_provider",
     "undo",
     "undoer",

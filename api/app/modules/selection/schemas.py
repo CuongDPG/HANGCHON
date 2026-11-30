@@ -165,10 +165,26 @@ class BoardCard(BaseModel):
     product_id: uuid.UUID | None = None
 
 
+class BoardBrief(BaseModel):
+    """Đề tìm đang có món trên bàn (bộ lọc «Đề tìm»)."""
+
+    id: uuid.UUID
+    title: str
+    count: int
+
+
 class BoardOut(BaseModel):
     trial_days: int
     counts: dict[str, int]
     columns: dict[str, list[BoardCard]]
+    briefs: list[BoardBrief] = []
+    no_brief_count: int = 0
+
+
+class BoardPrefs(BaseModel):
+    """Cột chị thu gọn trên Bàn chọn (riêng từng người); rỗng = hiện đủ."""
+
+    hidden: list[StageName] = Field(default_factory=list, max_length=5)
 
 
 class TrialNoteView(TrialNoteOut):

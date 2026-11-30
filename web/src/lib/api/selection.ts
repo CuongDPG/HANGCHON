@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
 /** Bàn chọn (c1–c6) — khớp `/api/desk/selection/**`. */
@@ -45,7 +45,16 @@ export type BoardCard = {
   product_id: string | null;
 };
 
-export type Board = { trial_days: number; counts: Record<Stage, number>; columns: Record<Stage, BoardCard[]> };
+/** Đề tìm đang có món trên bàn (bộ lọc «Đề tìm»). */
+export type BoardBrief = { id: string; title: string; count: number };
+
+export type Board = {
+  trial_days: number;
+  counts: Record<Stage, number>;
+  columns: Record<Stage, BoardCard[]>;
+  briefs: BoardBrief[];
+  no_brief_count: number;
+};
 
 export type NotePoint = { kind: PointKind; text: string };
 
@@ -155,7 +164,7 @@ const B = "/api/desk/selection";
 
 export const selectionKeys = {
   all: ["selection"] as const,
-  board: (q?: string, sort: BoardSortParam = "manual") => ["selection", "board", q ?? "", sort] as const,
+  board: (q?: string, sort: BoardSortParam = "manual", brief?: string) => ["selection", "board", q ?? "", sort, brief ?? ""] as const,
   candidate: (id: string) => ["selection", "candidate", id] as const,
   reasons: ["selection", "reject-reasons"] as const,
   stats: (briefId?: string | null) => ["selection", "rejection-stats", briefId ?? ""] as const,
@@ -174,10 +183,44 @@ function useInvalidateSelection() {
 /** Cách xếp thẻ trong cột: `manual` = thứ tự chị kéo; `newest`/`oldest` = theo lúc thẻ vào cột hiện tại. */
 export type BoardSortParam = "manual" | "newest" | "oldest";
 
-export function useBoard(q?: string, sort: BoardSortParam = "manual") {
+/** `brief`: id đề tìm, hoặc `"none"` = món không thuộc đề nào (lọc ở máy chủ, áp cho cả số đếm từng cột). */
+export function useBoard(q?: string, sort: BoardSortParam = "manual", brief?: string) {
   return useQuery({
-    queryKey: selectionKeys.board(q, sort),
-    queryFn: () => api.get<Board>(`${B}/board`, { query: { q: q || undefined, sort: sort === "manual" ? undefined : sort } }),
+    queryKey: selectionKeys.board(q, sort, brief),
+    queryFn: () =>
+      api.get<Board>(`${B}/board`, { query: { q: q || undefined, sort: sort === "manual" ? undefined : sort, brief: brief || undefined } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/* ---------- cột chị thu gọn (riêng từng người, lưu ở máy chủ) ---------- */
+
+const boardPrefsKey = ["selection-prefs", "board"] as const;
+export type BoardPrefs = { hidden: Stage[] };
+
+/** Cột đang thu gọn; `undefined` = đang tải (vẽ đủ cột). */
+export function useBoardPrefs() {
+  return useQuery({
+    queryKey: boardPrefsKey,
+    queryFn: () => api.get<BoardPrefs>(`${B}/board/prefs`),
+    staleTime: 5 * 60_000,
+    meta: { silentError: true },
+  }).data;
+}
+
+/** Lưu danh sách cột thu gọn. Đổi ngay trên giao diện, lỗi thì trả lại như cũ. */
+export function useSaveBoardPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (prefs: BoardPrefs) => api.patch<BoardPrefs>(`${B}/board/prefs`, prefs),
+    onMutate: async (prefs) => {
+      await qc.cancelQueries({ queryKey: boardPrefsKey });
+      const prev = qc.getQueryData<BoardPrefs>(boardPrefsKey);
+      qc.setQueryData<BoardPrefs>(boardPrefsKey, prefs);
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(boardPrefsKey, ctx?.prev),
+    onSuccess: (data) => qc.setQueryData(boardPrefsKey, data),
   });
 }
 

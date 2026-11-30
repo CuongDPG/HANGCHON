@@ -51,7 +51,7 @@ from app.modules.selection.models import (
     TasteProfile,
     TrialNote,
 )
-from app.modules.sourcing.models import Candidate, CandidateStage
+from app.modules.sourcing.models import Candidate, CandidateStage, SourcingBrief
 from app.modules.supply.models import CostSheet
 
 log = logging.getLogger("app.selection")
@@ -295,15 +295,35 @@ def _board_order(sort: BoardSort) -> tuple[Any, ...]:
     return (entered.asc(), Candidate.id)
 
 
-async def board(db: AsyncSession, q: str | None = None, sort: BoardSort = "manual") -> dict[str, Any]:
-    stmt = select(Candidate).where(Candidate.is_archived.is_(False))
+async def board(
+    db: AsyncSession, q: str | None = None, sort: BoardSort = "manual", brief: uuid.UUID | Literal["none"] | None = None
+) -> dict[str, Any]:
+    """`brief`: chỉ món của một đề tìm, hoặc `"none"` = món không thuộc đề nào (áp cho cả số đếm từng cột)."""
+    live = [Candidate.is_archived.is_(False)]
+    if brief == "none":
+        live.append(Candidate.brief_id.is_(None))
+    elif brief is not None:
+        live.append(Candidate.brief_id == brief)
+    stmt = select(Candidate).where(*live)
     if q:
         stmt = stmt.where(Candidate.title_vi.ilike(f"%{q.strip()}%"))
     counts = dict.fromkeys(STAGES, 0)
-    for stage, n in await db.execute(
-        select(Candidate.stage, func.count()).where(Candidate.is_archived.is_(False)).group_by(Candidate.stage)
-    ):
+    for stage, n in await db.execute(select(Candidate.stage, func.count()).where(*live).group_by(Candidate.stage)):
         counts[stage.value] = int(n)
+    # các đề đang có món trên bàn (để chọn lọc), luôn tính trên cả bàn
+    briefs = [
+        {"id": bid, "title": title, "count": int(n)}
+        for bid, title, n in await db.execute(
+            select(SourcingBrief.id, SourcingBrief.title, func.count())
+            .join(Candidate, Candidate.brief_id == SourcingBrief.id)
+            .where(Candidate.is_archived.is_(False))
+            .group_by(SourcingBrief.id, SourcingBrief.title)
+            .order_by(func.max(Candidate.created_at).desc())
+        )
+    ]
+    no_brief = await db.scalar(
+        select(func.count()).where(Candidate.is_archived.is_(False), Candidate.brief_id.is_(None))
+    )
     columns: dict[str, list[dict[str, Any]]] = {}
     for stage in CandidateStage:
         rows = list(
@@ -312,7 +332,28 @@ async def board(db: AsyncSession, q: str | None = None, sort: BoardSort = "manua
             ).scalars()
         )
         columns[stage.value] = await build_cards(db, rows)
-    return {"trial_days": await trial_days(db), "counts": counts, "columns": columns}
+    return {
+        "trial_days": await trial_days(db),
+        "counts": counts,
+        "columns": columns,
+        "briefs": briefs,
+        "no_brief_count": int(no_brief or 0),
+    }
+
+
+# Cột Bàn chọn chị thu gọn — riêng từng người (`ui.board_hidden.<user_id>`); khoá lạ bị bỏ khi đọc.
+BOARD_HIDDEN_PREF = "board_hidden"
+
+
+async def board_prefs(db: AsyncSession, user: User) -> dict[str, list[str]]:
+    v = await control.get_user_pref(db, user, BOARD_HIDDEN_PREF)
+    hidden = v if isinstance(v, list) else []
+    return {"hidden": [s for s in STAGES if s in hidden]}
+
+
+async def set_board_prefs(db: AsyncSession, user: User, hidden: list[str]) -> dict[str, list[str]]:
+    await control.set_user_pref(db, user, BOARD_HIDDEN_PREF, [s for s in STAGES if s in hidden] or None)
+    return await board_prefs(db, user)
 
 
 # ---- c1: chuyển cột ------------------------------------------------------------------------------------------------

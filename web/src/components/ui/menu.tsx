@@ -66,7 +66,10 @@ export function Menu({
   // trang bị ẩn do điều hướng (Activity) thì đóng menu
   useLayoutEffect(() => () => setOpen(false), []);
 
-  const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? []);
+  const items = () =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])') ?? [],
+    );
   const focusAt = (i: number) => {
     const list = items();
     if (list.length) list[(i + list.length) % list.length].focus();

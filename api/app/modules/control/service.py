@@ -589,7 +589,9 @@ async def list_settings(db: AsyncSession) -> list[dict[str, Any]]:
     rows = {
         r.key: r
         for r in (await db.execute(select(AppSetting))).scalars()
-        if not r.key.startswith((CHANNEL_PREFIX, SOURCE_PREFIX, PROFILE_PREFIX, NAV_PINS_PREFIX, NAV_ORDER_PREFIX))
+        if not r.key.startswith(
+            (CHANNEL_PREFIX, SOURCE_PREFIX, PROFILE_PREFIX, NAV_PINS_PREFIX, NAV_ORDER_PREFIX, UI_PREF_PREFIX)
+        )
     }
     keys = sorted(set(SETTINGS) | set(rows))
     out = []
@@ -648,6 +650,22 @@ async def set_nav_prefs(
         await _put_pref(db, user, f"{NAV_ORDER_PREFIX}{user.id}", order or None)
     await db.flush()
     return await get_nav_prefs(db, user)
+
+
+# Cách bày một màn hình (vd. cột Bàn chọn đang thu gọn) — riêng từng người, khoá `ui.<tên>.<user_id>`.
+# Module tự kiểm giá trị; như ghim điều hướng: không lên cài đặt chung, không ghi lưu vết.
+UI_PREF_PREFIX = "ui."
+
+
+async def get_user_pref(db: AsyncSession, user: User, name: str) -> Any:
+    row = await db.get(AppSetting, f"{UI_PREF_PREFIX}{name}.{user.id}")
+    return row.value if row is not None else None
+
+
+async def set_user_pref(db: AsyncSession, user: User, name: str, value: Any) -> None:
+    """`value` None = xoá (về mặc định)."""
+    await _put_pref(db, user, f"{UI_PREF_PREFIX}{name}.{user.id}", value)
+    await db.flush()
 
 
 # ---- chi phí AI --------------------------------------------------------------------------------------------------

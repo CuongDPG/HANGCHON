@@ -111,6 +111,55 @@ async def test_board_sort_by_time_keeps_manual_order(owner_client: httpx.AsyncCl
     assert (await owner_client.get(f"{B}/board", params={"sort": "moi"})).status_code == 422
 
 
+async def test_board_filter_by_brief(owner_client: httpx.AsyncClient, monkeypatch) -> None:
+    ban_cong = await make_brief("Giá phơi ban công")
+    bep = await make_brief("Đồ bếp gọn")
+    await make_candidate("Giá phơi chữ X", brief_id=ban_cong.id)
+    await make_candidate("Kẹp phơi", stage=CandidateStage.TRIAL, days_in_stage=2, brief_id=ban_cong.id)
+    await make_candidate("Hộp gia vị", stage=CandidateStage.REJECTED, days_in_stage=1, brief_id=bep.id)
+    await make_candidate("Món dán link lẻ")
+
+    body = (await owner_client.get(f"{B}/board")).json()
+    assert {(b["title"], b["count"]) for b in body["briefs"]} == {("Giá phơi ban công", 2), ("Đồ bếp gọn", 1)}
+    assert body["no_brief_count"] == 1
+    assert body["counts"]["candidate"] == 2
+
+    async def board(brief: str) -> dict:
+        r = await owner_client.get(f"{B}/board", params={"brief": brief})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    one = await board(str(ban_cong.id))  # cả bàn (mọi cột) chỉ còn món của đề, số đếm theo đề
+    assert one["counts"] == {"candidate": 1, "sample": 0, "trial": 1, "selected": 0, "rejected": 0}
+    assert [c["title"] for c in one["columns"]["trial"]] == ["Kẹp phơi"]
+    assert len(one["briefs"]) == 2  # danh sách đề vẫn tính trên cả bàn
+    none = await board("none")
+    assert none["counts"]["candidate"] == 1
+    assert [c["title"] for c in none["columns"]["candidate"]] == ["Món dán link lẻ"]
+    assert not none["columns"]["rejected"]
+    # lọc ở máy chủ: cột vượt trần vẫn lấy đủ món của đề
+    monkeypatch.setattr("app.modules.selection.service.BOARD_LIMIT", 1)
+    assert [c["title"] for c in (await board(str(ban_cong.id)))["columns"]["candidate"]] == ["Giá phơi chữ X"]
+    assert (await owner_client.get(f"{B}/board", params={"brief": "khong-co"})).status_code == 422
+
+
+async def test_board_hidden_columns_per_user(owner_client: httpx.AsyncClient, helper_client) -> None:
+    url = f"{B}/board/prefs"
+    assert (await owner_client.get(url)).json() == {"hidden": []}  # mặc định hiện đủ
+    r = await owner_client.patch(url, json={"hidden": ["rejected", "sample", "rejected"]})
+    assert r.status_code == 200 and r.json() == {"hidden": ["sample", "rejected"]}  # theo thứ tự cột, bỏ trùng
+    assert (await owner_client.get(url)).json() == {"hidden": ["sample", "rejected"]}
+    assert (await helper_client.get(url)).json() == {"hidden": []}  # riêng từng người
+    assert (await owner_client.patch(url, json={"hidden": ["da_loai"]})).status_code == 422
+    # không lộ trong cài đặt chung, không sửa được qua đó
+    keys = [s["key"] for s in (await owner_client.get("/api/desk/control/settings")).json()]
+    assert not any(k.startswith("ui.") for k in keys)
+    me = (await owner_client.get("/api/desk/auth/me")).json()["id"]
+    bypass = await owner_client.patch(f"/api/desk/control/settings/ui.board_hidden.{me}", json={"value": []})
+    assert bypass.status_code == 400
+    assert (await owner_client.patch(url, json={"hidden": []})).json() == {"hidden": []}
+
+
 async def test_helper_cannot_decide(helper_client: httpx.AsyncClient) -> None:
     c = await make_candidate()
     assert (await _stage(helper_client, c.id, "trial")).status_code == 403
