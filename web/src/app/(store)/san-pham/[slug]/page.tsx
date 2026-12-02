@@ -7,9 +7,8 @@ import { Countdown } from "@/components/catalog/countdown";
 import { PlainText } from "@/components/catalog/plain-text";
 import { getProduct, productJsonLd } from "@/components/catalog/product-data";
 import { Stars } from "@/components/catalog/stars";
-import { BuyBox } from "@/components/orders/buy-box";
+import { BuyBox, ModeBadge } from "@/components/orders/buy-box";
 import { JsonLd } from "@/components/store/json-ld";
-import { Badge } from "@/components/ui/badge";
 import { Card, SectionLabel } from "@/components/ui/card";
 import { DataList } from "@/components/ui/data-display";
 import { Skeleton } from "@/components/ui/feedback";
@@ -90,15 +89,14 @@ async function ProductBody({ params }: { params: PageProps<"/san-pham/[slug]">["
               <Money value={p.price_vnd} className="font-display text-[26px] font-bold" />
               {p.drop && p.price_vnd !== p.list_price_vnd ? <Money value={p.list_price_vnd} strike className="text-[15px]" /> : null}
             </div>
-            {p.drop ? (
-              <Link href={`/dot/${p.drop.slug}`} className="rounded-md border border-accent px-2.5 py-1 text-[13px] font-medium text-accent">
-                Mua chung · {p.drop.label}
-              </Link>
-            ) : p.stock > 0 ? (
-              <Badge tone="success">Có sẵn {p.stock}</Badge>
-            ) : (
-              <Badge tone="outline">Chờ đợt sau</Badge>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {p.availability !== "drop" ? <ModeBadge mode={p.availability === "in_stock" ? "stock" : p.availability === "preorder" ? "preorder" : null} /> : null}
+              {p.drop ? (
+                <Link href={`/dot/${p.drop.slug}`} className="rounded-md border border-accent px-2.5 py-1 text-[13px] font-medium text-accent">
+                  Mua chung · {p.drop.label}
+                </Link>
+              ) : null}
+            </div>
           </div>
           {p.drop ? <DropNote p={p} /> : null}
 
@@ -231,21 +229,7 @@ async function ProductBody({ params }: { params: PageProps<"/san-pham/[slug]">["
 }
 
 function BuyBoxFor({ p, showSummary }: { p: ProductDetail; showSummary?: boolean }) {
-  return (
-    <BuyBox
-      productId={p.id}
-      slug={p.slug}
-      name={p.name}
-      priceVnd={p.drop?.price_vnd || p.price_vnd}
-      listPriceVnd={p.drop ? p.list_price_vnd : undefined}
-      showSummary={showSummary}
-      imageUrl={p.image?.src_small ?? undefined}
-      dropId={p.drop?.id}
-      dropLabel={p.drop?.label}
-      slotsLeft={p.drop ? (p.drop.slots_left ?? undefined) : p.stock}
-      available={p.available}
-    />
-  );
+  return <BuyBox product={p} showSummary={showSummary} />;
 }
 
 function DropNote({ p }: { p: ProductDetail }) {

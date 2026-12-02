@@ -12,6 +12,7 @@ từng bảng ở [data-model.md](data-model.md).
 |---|---|
 | Nhóm hàng đầu | Gia dụng nhỏ, đồ tiện ích không điện |
 | Cách giữ hàng | Gom đơn theo **đợt** (`drop`), giữ sẵn vài món bán chạy |
+| Bán liên tục (02/12) | Khách đặt bất cứ lúc nào: món giữ sẵn bán ngay; hết hàng mà không có đợt mở thì **đặt trước** (chị bật từng món, «giao trong khoảng N ngày», trả trước bằng chuyển khoản; hàng về dành cho đơn cũ nhất trước) hoặc «Báo mình khi có hàng». Giỏ lẫn nguồn giao tách mỗi nguồn một đơn để món có sẵn không chờ đợt |
 | Nền tảng | Tự xây: Next.js + FastAPI + Postgres |
 | Kênh | Facebook + Instagram, nhóm Zalo; TikTok đẩy bản nháp |
 | Mức tự chủ AI mặc định | Thận trọng: mọi thứ khách nhìn thấy đều chờ chị duyệt |
@@ -194,6 +195,9 @@ Module không gọi service của module khác. Bên phát gọi `await events.e
 | `order.unpaid` | `order_id`, `payment_id`, `amount_vnd` | orders (chị hoàn tác «khớp khoản chuyển tới», đơn về chờ chuyển khoản) | catalog (tính lại phần tồn/suất đang giữ); finance (chưa nghe: ghi giảm doanh thu — việc của người tích hợp) |
 | `inventory.adjust_requested` | `request_id`, `product_id`, `variant_id?`, `set_on_hand?`, `kind`, `note?`, `user_id?`, `low_stock_threshold?` | orders (g8: chị nhập tồn đầu kỳ / điều chỉnh / đặt ngưỡng) | catalog (ghi `inventory_items` + `inventory_movements`, idempotent theo `request_id`) |
 | `order.refunded` | `order_id`, `amount_vnd`, `return_id?`, `payment_id?` | orders | finance (ghi giảm trừ), catalog (trả suất/tồn) |
+| `inventory.restocked` | `product_id`, `variant_id?` | catalog (tồn tăng: lô bổ sung về, chị nhập/điều chỉnh tồn) | orders (dành tồn cho dòng đặt trước cũ nhất trước — FIFO nguyên dòng; đơn đủ hàng → chờ giao + báo khách) |
+| `order.preorder_allocated` | `order_id` | orders (dòng đặt trước vừa được dành hàng, đổi sang `stock`) | catalog (tính lại `inventory_items.reserved`) |
+| `order.preorder_paid` | `order_id` | orders (đơn có dòng đặt trước được trả tiền) | — (lát vận hành: soạn đơn nhập bù) |
 | `inbound.arrived` | `inbound_shipment_id` | supply | orders (đơn chuyển sang chờ giao), catalog (lô bổ sung → nhập tồn; mọi lô của đợt đã về → đợt sang giao) |
 | `message.received` | `thread_id`, `message_id` | inbox | orders (hồ sơ khách cho người lạ; nhận ra ý định mua g6), crm (sổ khách), sourcing (nghe khách muốn gì, a6) |
 | `customer.contact_submitted` | `name`, `phone?`, `email?` | crm (sổ người dùng thử «Mời thử cùng»: khách tự để lại liên hệ) | orders (khớp hồ sơ khách theo số điện thoại rồi email, không có thì tạo; crm đọc lại theo liên hệ) |
@@ -207,7 +211,7 @@ Module không gọi service của module khác. Bên phát gọi `await events.e
 
 Một cách tính suất/tồn duy nhất: đơn **chưa trả** còn sống do orders tự cộng «giữ tạm» khi kiểm còn hàng; đơn **đã trả**
 (`orders.paid_at`) do catalog ghi vào `drop_items.slots_reserved` / `inventory_items.reserved` (tính lại từ đơn nên
-không trừ hai lần). Hằng số chung ở `app/modules/orders/models.py` (`RELEASED_STATUSES`, `PRE_SHIP_STATUSES`).
+không trừ hai lần). Dòng **đặt trước** chưa có hàng không vào `reserved` nhưng được trừ khỏi tồn bán ngay và tồn khách thấy (`catalog.inventory.available_stock`, `orders.preorders.waiting_qty`). Hằng số chung ở `app/modules/orders/models.py` (`RELEASED_STATUSES`, `PRE_SHIP_STATUSES`).
 Kiểm hợp đồng: `api/tests/integration/test_event_contract.py` (bên nghe của từng dòng + các chuỗi) và
 `api/tests/integration/test_lifecycle.py` (vòng đời trọn một món).
 

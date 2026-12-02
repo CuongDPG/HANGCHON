@@ -5,6 +5,9 @@ Một cách tính duy nhất, chung với orders (`app.modules.orders.models`):
   · đơn **chưa trả** còn sống → orders tự cộng như «đang giữ tạm» khi kiểm còn suất/còn hàng.
 Hai tập không giao nhau nên không có đơn nào bị đếm hai lần. Món giữ sẵn rời kho khi đơn được giao cho hãng
 (`order.shipped`): `on_hand` giảm một lần cho mỗi đơn (ghi `inventory_movements`).
+Dòng **đặt trước** (`PREORDER`) chưa có hàng không nằm trong `reserved`, nhưng tồn khách thấy trừ cả phần đó
+(`available_stock`); tồn tăng (nhập hàng, chị điều chỉnh) → phát `inventory.restocked` để orders dành hàng cho đơn
+đặt trước cũ nhất, rồi mới báo khách đã bấm «Báo mình khi có hàng».
 Mọi hàm tính lại từ đơn hoặc kiểm vết đã ghi → chạy lặp lại không sai."""
 
 from __future__ import annotations
@@ -14,6 +17,8 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import control
+from app.core import events
 from app.modules.catalog import drops as drop_svc
 from app.modules.catalog.models import (
     Drop,
@@ -22,6 +27,8 @@ from app.modules.catalog.models import (
     InventoryItem,
     InventoryMovement,
     MovementReason,
+    Product,
+    SaleMode,
 )
 from app.modules.orders.models import PRE_SHIP_STATUSES, FulfillmentSource, Order, OrderItem
 
@@ -32,6 +39,65 @@ async def _inventory(db: AsyncSession, product_id: uuid.UUID, variant_id: uuid.U
         InventoryItem.variant_id.is_(None) if variant_id is None else InventoryItem.variant_id == variant_id,
     )
     return (await db.execute(q)).scalar_one_or_none()
+
+
+Key = tuple[uuid.UUID, uuid.UUID | None]
+
+
+async def available_stock(db: AsyncSession, product_ids: list[uuid.UUID]) -> dict[Key, int]:
+    """Tồn khách thấy, theo (món, phân loại): `on_hand − reserved − giữ tạm của đơn chưa trả − đặt trước đang chờ`.
+    Cùng cách tính với orders khi kiểm còn hàng (`service.resolve_lines`)."""
+    if not product_ids:
+        return {}
+    held = (
+        select(
+            OrderItem.product_id, OrderItem.variant_id, func.sum(OrderItem.quantity).label("qty")
+        )
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(
+            OrderItem.product_id.in_(product_ids),
+            Order.status.in_(PRE_SHIP_STATUSES),
+            (
+                (OrderItem.fulfillment_source == FulfillmentSource.STOCK) & Order.paid_at.is_(None)
+            ) | (OrderItem.fulfillment_source == FulfillmentSource.PREORDER),
+        )
+        .group_by(OrderItem.product_id, OrderItem.variant_id)
+    )  # fmt: skip
+    holds = {(r[0], r[1]): int(r[2] or 0) for r in (await db.execute(held)).all()}
+    out: dict[Key, int] = {}
+    for inv in (await db.execute(select(InventoryItem).where(InventoryItem.product_id.in_(product_ids)))).scalars():
+        key = (inv.product_id, inv.variant_id)
+        out[key] = max(0, inv.on_hand - inv.reserved - holds.get(key, 0))
+    return out
+
+
+async def restocked(db: AsyncSession, keys: set[Key]) -> None:
+    """Tồn vừa tăng: món chỉ bán theo đợt mà có hàng sẵn → chuyển «Cả hai» (để bán được phần có sẵn); báo orders dành
+    hàng cho đơn đặt trước (`inventory.restocked`); còn dư cho khách thì mời báo người đã bấm «Báo mình khi có hàng»."""
+    from app.modules.catalog import restock
+
+    for product_id, variant_id in sorted(keys, key=str):
+        await switch_to_both(db, product_id)
+        await events.emit(
+            "inventory.restocked",
+            {"product_id": str(product_id), "variant_id": str(variant_id) if variant_id else None},
+            db=db,
+        )
+    await restock.check(db, {k[0] for k in keys})
+
+
+async def switch_to_both(db: AsyncSession, product_id: uuid.UUID) -> bool:
+    p = await db.get(Product, product_id)
+    if p is None or p.sale_mode != SaleMode.DROP:
+        return False
+    p.sale_mode = SaleMode.BOTH
+    await control.audit(
+        db, "catalog.sale_mode_auto", entity_type="products", entity_id=p.id,
+        summary=f"{p.name}: có hàng giữ sẵn → tự chuyển từ «Theo đợt» sang «Cả hai»",
+        data={"from": SaleMode.DROP.value, "to": SaleMode.BOTH.value},
+    )  # fmt: skip
+    await db.flush()
+    return True
 
 
 async def recount_reserved(db: AsyncSession, keys: set[tuple[uuid.UUID, uuid.UUID | None]]) -> None:
@@ -129,6 +195,7 @@ async def receive_inbound(db: AsyncSession, inbound_id: uuid.UUID) -> int:
     if po is None:
         return 0
     added = 0
+    grown: set[Key] = set()
     if po.kind == POKind.RESTOCK:
         for ln in po.lines:
             if ln.product_id is None:
@@ -162,7 +229,10 @@ async def receive_inbound(db: AsyncSession, inbound_id: uuid.UUID) -> int:
                 )
             )  # fmt: skip
             added += qty
+            grown.add((ln.product_id, ln.variant_id))
         await db.flush()
+        if grown:
+            await restocked(db, grown)
     if po.drop_id:
         drop = await db.get(Drop, po.drop_id)
         if drop is not None and drop.status in (DropStatus.CLOSED, DropStatus.SOURCING, DropStatus.ARRIVING):
@@ -212,6 +282,7 @@ async def apply_request(db: AsyncSession, payload: dict) -> InventoryItem | None
         t = payload["low_stock_threshold"]
         inv.low_stock_threshold = int(t) if t is not None else None
     target = payload.get("set_on_hand")
+    delta = 0
     if target is not None:
         delta = max(0, int(target)) - inv.on_hand
         inv.on_hand += delta
@@ -226,4 +297,6 @@ async def apply_request(db: AsyncSession, payload: dict) -> InventoryItem | None
             )
         )  # fmt: skip
     await db.flush()
+    if delta > 0:
+        await restocked(db, {(product_id, variant_id)})
     return inv

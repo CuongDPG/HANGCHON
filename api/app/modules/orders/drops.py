@@ -231,9 +231,12 @@ async def inventory_rows(db: AsyncSession) -> list[InventoryRow]:
     )
     default_threshold = int(await control.get_setting(db, "orders.low_stock_default_threshold") or 3)
     out = []
+    from app.modules.orders import preorders
+
     for inv in items:
         held = await service.pending_stock_qty(db, inv.product_id, inv.variant_id)
-        available = inv.on_hand - inv.reserved - held
+        waiting = await preorders.waiting_qty(db, inv.product_id, inv.variant_id)
+        available = inv.on_hand - inv.reserved - held - waiting
         threshold = inv.low_stock_threshold if inv.low_stock_threshold is not None else default_threshold
         p: Product | None = products.get(inv.product_id)
         name = (p.name if p else "Món đã xoá") + (
@@ -254,6 +257,7 @@ async def inventory_rows(db: AsyncSession) -> list[InventoryRow]:
                 threshold_is_default=inv.low_stock_threshold is None,
                 default_threshold=default_threshold,
                 last_counted_at=inv.last_counted_at,
+                preorder_waiting=waiting,
             )
         )
     out.sort(key=lambda r: (not r.low, r.available))

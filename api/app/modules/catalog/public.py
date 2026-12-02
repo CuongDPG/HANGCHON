@@ -21,11 +21,11 @@ from app.modules.catalog.models import (
     Drop,
     DropItem,
     DropStatus,
-    InventoryItem,
     Product,
     ProductStatus,
     Review,
     ReviewStatus,
+    SaleMode,
 )
 from app.modules.catalog.products import image_set, primary_image
 from app.modules.catalog.reviews import photo_url
@@ -78,16 +78,34 @@ async def _open_drop_items(db: AsyncSession, product_ids: list[uuid.UUID]) -> di
 
 
 async def _stock(db: AsyncSession, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
-    if not product_ids:
-        return {}
-    rows = (
-        await db.execute(
-            select(InventoryItem.product_id, func.sum(InventoryItem.on_hand - InventoryItem.reserved))
-            .where(InventoryItem.product_id.in_(product_ids))
-            .group_by(InventoryItem.product_id)
-        )
-    ).all()
-    return {r[0]: max(0, int(r[1] or 0)) for r in rows}
+    """Tồn khách thấy theo món (cộng các phân loại): đã trừ phần giữ cho đơn đã trả, giữ tạm của đơn chưa trả và
+    phần khách đã đặt trước đang chờ hàng (`inventory.available_stock`)."""
+    from app.modules.catalog.inventory import available_stock
+
+    out: dict[uuid.UUID, int] = {}
+    for (pid, _vid), n in (await available_stock(db, product_ids)).items():
+        out[pid] = out.get(pid, 0) + n
+    return out
+
+
+async def lead_default(db: AsyncSession) -> int:
+    v = await control.get_setting(db, "orders.preorder_default_lead_days")
+    try:
+        return max(1, int(v)) if v is not None else 14
+    except (TypeError, ValueError):
+        return 14
+
+
+def availability(p: Product, in_drop: bool, stock: int) -> str:
+    """Nhãn bán liên tục: in_stock «Có sẵn» · drop «Đang mở đợt» · preorder «Đặt trước» · sold_out «Hết hàng».
+    Món chỉ bán theo đợt không bán phần tồn (nếu có)."""
+    if p.sale_mode != SaleMode.DROP and stock > 0:
+        return "in_stock"
+    if in_drop:
+        return "drop"
+    if p.sale_mode != SaleMode.DROP and p.preorder_enabled:
+        return "preorder"
+    return "sold_out"
 
 
 def slots_left(item: DropItem) -> int | None:
@@ -110,18 +128,21 @@ def _drop_brief(drop: Drop, item: DropItem) -> dict[str, Any]:
 
 
 def _card(
-    p: Product, cats: dict[uuid.UUID, Category], drop: tuple[Drop, DropItem] | None, stock: int
+    p: Product, cats: dict[uuid.UUID, Category], drop: tuple[Drop, DropItem] | None, stock: int, lead: int = 14
 ) -> dict[str, Any]:
     img = primary_image(p)
     cat = cats.get(p.category_id) if p.category_id else None
     drop_info = _drop_brief(*drop) if drop else None
     in_drop = bool(drop_info and (drop_info["slots_left"] is None or drop_info["slots_left"] > 0))
+    stock = stock if p.sale_mode != SaleMode.DROP else 0
+    avail = availability(p, in_drop, stock)
+    preorder_ok = p.sale_mode != SaleMode.DROP and p.preorder_enabled
     return {
         "id": str(p.id),
         "slug": p.slug,
         "name": p.name,
         "subtitle": p.subtitle,
-        "price_vnd": drop_info["price_vnd"] if drop_info else p.price_vnd,
+        "price_vnd": drop_info["price_vnd"] if drop_info and avail == "drop" else p.price_vnd,
         "list_price_vnd": p.price_vnd,
         "compare_at_price_vnd": p.compare_at_price_vnd,
         "image": image_set(img) if img else None,
@@ -133,7 +154,9 @@ def _card(
         "review_count": p.review_count,
         "drop": drop_info,
         "stock": stock,
-        "available": in_drop or stock > 0,
+        "available": avail != "sold_out",
+        "availability": avail,
+        "preorder_lead_days": (p.preorder_lead_days or lead) if preorder_ok else None,
     }
 
 
@@ -141,7 +164,9 @@ async def _categories(db: AsyncSession) -> dict[uuid.UUID, Category]:
     return {c.id: c for c in (await db.execute(select(Category))).scalars()}
 
 
-async def shelf(db: AsyncSession, *, category: str | None = None, q: str | None = None) -> dict[str, Any]:
+async def shelf(
+    db: AsyncSession, *, category: str | None = None, q: str | None = None, in_stock: bool = False
+) -> dict[str, Any]:
     products = list(
         (
             await db.execute(
@@ -154,6 +179,8 @@ async def shelf(db: AsyncSession, *, category: str | None = None, q: str | None 
     cats = await _categories(db)
     ids = [p.id for p in products]
     drops, stock = await _open_drop_items(db, ids), await _stock(db, ids)
+    lead = await lead_default(db)
+    cards = {p.id: _card(p, cats, drops.get(p.id), stock.get(p.id, 0), lead) for p in products}
     counts: dict[uuid.UUID, int] = {}
     for p in products:
         if p.category_id:
@@ -175,12 +202,16 @@ async def shelf(db: AsyncSession, *, category: str | None = None, q: str | None 
             return " ".join(filter(None, [p.name, p.subtitle, p.short_description, cat.name if cat else "", specs]))
 
         filtered = [p for p in filtered if matches_vi(hay(p), q)]
+    if in_stock:
+        filtered = [p for p in filtered if cards[p.id]["availability"] == "in_stock"]
     return {
         "total": len(products),
         "chips": chips,
-        "items": [_card(p, cats, drops.get(p.id), stock.get(p.id, 0)) for p in filtered],
+        "items": [cards[p.id] for p in filtered],
         "query": q or None,
         "category": category,
+        "in_stock": in_stock,
+        "in_stock_count": sum(1 for c in cards.values() if c["availability"] == "in_stock"),
     }
 
 
@@ -258,8 +289,20 @@ async def public_trial_notes(db: AsyncSession, p: Product, limit: int = 6) -> li
 
 async def product_detail(db: AsyncSession, p: Product) -> dict[str, Any]:
     cats = await _categories(db)
-    drops, stock = await _open_drop_items(db, [p.id]), await _stock(db, [p.id])
-    card = _card(p, cats, drops.get(p.id), stock.get(p.id, 0))
+    from app.modules.catalog.inventory import available_stock
+
+    drops, per_variant = await _open_drop_items(db, [p.id]), await available_stock(db, [p.id])
+    card = _card(p, cats, drops.get(p.id), sum(per_variant.values()), await lead_default(db))
+    drop_pair = drops.get(p.id)
+    drop_variants = {i.variant_id for i in drop_pair[0].items if i.product_id == p.id} if drop_pair else set()
+    variants = [
+        {
+            "id": str(v.id), "name": v.name, "options": v.options, "price_vnd": v.price_vnd or p.price_vnd,
+            "stock": per_variant.get((p.id, v.id), 0) if p.sale_mode != SaleMode.DROP else 0,
+            "in_drop": v.id in drop_variants,
+        }
+        for v in p.variants if v.is_active
+    ]  # fmt: skip
     ready = [i for i in p.images if image_set(i)["src"]]
     ready.sort(key=lambda i: (not i.is_primary, i.position))
     return {
@@ -276,6 +319,7 @@ async def product_detail(db: AsyncSession, p: Product) -> dict[str, Any]:
         "gtin": p.gtin,
         "shipping_notes": p.shipping_notes,
         "sale_mode": p.sale_mode.value,
+        "variants": variants,
         "seo_title": p.seo_title,
         "seo_description": p.seo_description,
         "published_at": p.published_at,
@@ -429,11 +473,9 @@ async def about(db: AsyncSession) -> dict[str, Any]:
 
 
 def _availability(card: dict[str, Any]) -> str:
-    if card["stock"] > 0:
-        return "in_stock"
-    if card["available"]:
-        return "preorder"
-    return "out_of_stock"
+    return {"in_stock": "in_stock", "drop": "preorder", "preorder": "preorder"}.get(
+        card["availability"], "out_of_stock"
+    )
 
 
 async def merchant_feed(db: AsyncSession) -> str:

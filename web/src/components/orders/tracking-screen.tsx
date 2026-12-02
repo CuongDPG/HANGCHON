@@ -84,6 +84,7 @@ function OrderView({ order, token }: { order: PublicOrder; token: string }) {
       <div className="flex flex-col gap-5">
         <PageHeader eyebrow={order.status_label} title={`Đơn ${order.code}`} backHref="/cua-toi?tab=don" description={order.headline} />
         {waitingTransfer && order.payment ? <PaymentBox payment={order.payment} deposit={order.deposit_required_vnd > 0 && order.paid_vnd < order.deposit_required_vnd} /> : null}
+        <SplitOrders order={order} />
         <Card>
           <Timeline
             items={order.timeline.map((s) => ({
@@ -295,5 +296,37 @@ function ReturnSheet({ open, onClose, order, token }: { open: boolean; onClose: 
         <Textarea label="Mô tả thêm" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Vd: nắp bị nứt khi mở hộp" />
       </div>
     </Sheet>
+  );
+}
+
+/** Giỏ lẫn cách giao được tách: các đơn đặt cùng lần (mỗi đơn chuyển khoản riêng). */
+function SplitOrders({ order }: { order: PublicOrder }) {
+  const others = order.split_orders?.filter((o) => o.code !== order.code) ?? [];
+  if (!others.length) return null;
+  return (
+    <Card className="flex flex-col gap-2">
+      <h2 className="font-sans text-[15px] font-semibold">Đặt cùng lần</h2>
+      <p className="text-[14px] text-ink-2">Mỗi cách giao là một đơn riêng, để món có sẵn gửi ngay không phải chờ.</p>
+      <ul className="flex flex-col divide-y divide-line">
+        {others.map((o) => (
+          <li key={o.code}>
+            <Link href={`/don/${encodeURIComponent(o.code)}?t=${encodeURIComponent(o.token)}`} className="flex items-center justify-between gap-3 py-2 text-[14px]">
+              <span className="min-w-0">
+                <span className="font-semibold tabular-nums">{o.code}</span> · {o.label}
+              </span>
+              <span className="shrink-0 text-right">
+                {o.amount_due_vnd > 0 ? (
+                  <span className="font-medium text-accent">
+                    Chuyển <Money value={o.amount_due_vnd} />
+                  </span>
+                ) : (
+                  <Money value={o.total_vnd} />
+                )}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

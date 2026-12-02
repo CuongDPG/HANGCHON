@@ -52,6 +52,10 @@ control.register_action(
     customer_facing=True,
 )  # fmt: skip
 control.register_action(
+    "catalog.send_restock_reminders", "Nhắn khách đã bấm «Báo mình khi có hàng» khi món có lại", GROUP,
+    default="ask", customer_facing=True,
+)  # fmt: skip
+control.register_action(
     "catalog.send_review_request", "Nhắn khách xin đánh giá sau khi nhận hàng", GROUP, default="ask",
     customer_facing=True,
 )  # fmt: skip
@@ -174,6 +178,16 @@ async def _send_reminders(ctx: control.ActionContext) -> control.HandlerResult:
     n = await drop_svc.send_reminders(ctx.db, d)
     return control.HandlerResult(result={"sent": n}, summary=f"Đã nhắn {n} khách: {drop_svc.label(d)} đã mở",
                                  ref_type="drops", ref_id=d.id)  # fmt: skip
+
+
+@control.handler("catalog.send_restock_reminders")
+async def _send_restock_reminders(ctx: control.ActionContext) -> control.HandlerResult:
+    from app.modules.catalog import restock
+
+    p = await product_svc.get_product(ctx.db, _uuid(ctx, "product_id"))
+    n = await restock.send(ctx.db, p)
+    return control.HandlerResult(result={"sent": n}, summary=f"Đã nhắn {n} khách: «{p.name}» đã có lại",
+                                 ref_type="products", ref_id=p.id)  # fmt: skip
 
 
 # ---- đánh giá ----------------------------------------------------------------------------------------------------

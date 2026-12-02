@@ -68,9 +68,9 @@ Nơi khách đọc kỹ, đặt hàng và theo dõi đơn.
 |---|---|---|---|---|
 | e1 | Tự dựng trang sản phẩm | AI làm, chị duyệt | 1 | Từ hồ sơ đã chọn, AI viết tên, mô tả, thông số, phần hỏi đáp. Chị sửa và đăng ở tab Website của xưởng nội dung (website là kênh đầu tiên). |
 | e2 | Con dấu và hồ sơ chọn | AI tự làm | 1 | Website hiện con dấu «ĐÃ CHỌN» (không kèm số), thời gian thử, lý do chọn, điều chưa ưng. Quá trình chọn (tỉ lệ chọn n/m, dải số sàng lọc, các món đã loại kèm lý do) là dữ liệu nội bộ, chỉ xem ở desk: trang món đó ở Bàn chọn và tab «Hồ sơ chọn» của trang Sản phẩm (kèm dấu vết từng bước: đề, thẩm định, mẫu và thử, quyết định, giá vốn). Tab «Hồ sơ bán» theo dõi xuôi: nội dung từng kênh → lên kênh → khách và đơn. |
-| e3 | Mở bán theo đợt | AI làm, chị duyệt | 1 | Đợt gom đơn có hạn chót, số suất, ngày hàng về dự kiến. |
+| e3 | Mở bán theo đợt | AI làm, chị duyệt | 1 | Đợt gom đơn có hạn chót, số suất, ngày hàng về dự kiến. Bán liên tục: ngoài đợt, món giữ sẵn bán bất cứ lúc nào; hết hàng thì đặt trước (giao trong khoảng N ngày) hoặc «Báo mình khi có hàng». |
 | e1, f4, g9 | Ngừng bán trên mọi kênh (27/11) | Chị quyết | 1 | Nút «Ngừng bán» ở trang sản phẩm (và tab Website của xưởng nội dung, thay «Tạm ẩn»): một màn liệt kê mọi nơi món đang có — website, lịch đăng chưa đăng, bài đã đăng từng kênh, sàn, đợt đang mở — chị bỏ tích thứ muốn giữ rồi xác nhận một lần. Facebook ẩn bài (hiện lại được); Instagram, Threads chỉ xoá hẳn khi chị chọn «Xoá hẳn»; Zalo, TikTok chị gỡ tay rồi tích «Đã gỡ tay». Đợt đang mở không tự đóng. Bài chờ duyệt luôn huỷ; món đang ngừng bán không duyệt / xếp lịch bài được. «Mở bán lại» khôi phục đúng những gì đã làm (bài đã xoá hẳn không quay lại); bài chị giữ lại mà đã quá giờ hẹn không tự đăng — chị chọn từng bài «Đăng ngay» / «Hẹn lại giờ» / «Bỏ». |
-| e4 | Đặt hàng một trang | AI tự làm | 1 | Không cần tạo tài khoản. Chuyển khoản bằng mã QR tự xác nhận, hoặc trả tiền khi nhận. Giỏ nằm trong mục «Của tôi». |
+| e4 | Đặt hàng một trang | AI tự làm | 1 | Không cần tạo tài khoản. Chuyển khoản bằng mã QR tự xác nhận, hoặc trả tiền khi nhận (hàng đặt trước chỉ chuyển khoản). Giỏ nằm trong mục «Của tôi»; giỏ lẫn hàng có sẵn / mua chung / đặt trước tách mỗi cách giao một đơn. |
 | e5 | Theo dõi đơn | AI tự làm | 1 | Khách xem hành trình đơn bằng số điện thoại và mã đơn; ở «Của tôi» → «Đơn của tôi» khách đăng nhập bằng mã một lần (gửi tới số điện thoại hoặc email) để thấy mọi đơn, hoặc mở lại đơn đã đặt trên máy này. |
 | e6 | Xử lý ảnh sản phẩm | AI tự làm | 1 | Ảnh thật chị chụp là chính. AI cắt, cân sáng, làm sạch nền; không tạo ảnh giả. Chị có thể tự chọn dùng lại ảnh nhà cung cấp (không gì tự chép). |
 | a2, b1, c1, e2 | Ảnh nhà cung cấp ở phía chọn (26/11) | AI tự làm | 1 | Mọi ứng viên có ảnh của nhà cung cấp (lưu bản sao về kho riêng, chỉ desk) để chị hình dung món; link gốc vẫn mở được. Thiếu ảnh thì «Lấy ảnh và chi tiết». |
@@ -107,7 +107,7 @@ Từ lúc khách bấm đặt tới lúc nhận hàng.
 | g5 | Báo tin cho khách | AI tự làm | 1 | Tự nhắn các mốc: đã nhận đơn, hàng đang về, đang giao. |
 | g6 | Chốt đơn từ tin nhắn | AI làm, chị duyệt | 2 | AI nhận ra khách muốn mua, hỏi đủ thông tin, tạo đơn nháp. |
 | g7 | Đổi trả, hoàn tiền | Chị quyết | 2 | AI kiểm điều kiện, soạn phương án. Chị quyết. |
-| g8 | Tồn kho nhỏ | AI tự làm | 2 | Số lượng các món giữ sẵn, báo khi sắp hết. |
+| g8 | Tồn kho nhỏ | AI tự làm | 2 | Số lượng các món giữ sẵn, báo khi sắp hết. Hàng nhập về dành cho đơn đặt trước cũ nhất trước. |
 | g9 | Bán trên TikTok Shop, Shopee | AI tự làm | 3 | Đồng bộ sản phẩm và đơn khi được cấp quyền API. |
 
 ## Chăm khách và cộng đồng

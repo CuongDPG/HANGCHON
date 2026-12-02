@@ -406,8 +406,8 @@ class Story:
 
         name, phone, province = CUSTOMERS[who]
         body = {
-            "items": [{"product_id": self.ids["prod_" + p], "drop_id": self.ids[d] if d else None, "quantity": q}
-                      for p, q, d in lines],
+            "items": [{"product_id": self.ids["prod_" + p], "drop_id": self.ids[d] if d and d != "pre" else None,
+                       "quantity": q, "preorder": d == "pre"} for p, q, d in lines],
             "name": name, "phone": phone, "address_line": "Số 12 ngõ Ví Dụ", "ward": "Phường Mẫu",
             "district": "Quận Mẫu", "province": province, "payment_method": method, "client_ref": f"demo-{key}",
             **({"src": src} if src else {}), **({"referral_code": referral_code} if referral_code else {}),
@@ -479,6 +479,7 @@ class Story:
             for key in ("p_binh", "p_hop", "p_kep", "p_den", "p_moc"):
                 await self.select(key)
             await self.restock()
+            await self.continuous()
         # 5 ngày trước: mở đợt 2
         with at(5, 9):
             await self.drop(
@@ -500,6 +501,8 @@ class Story:
         with at(2, 9):
             await self.call("POST", f"{OWNER}/orders/{await self.order_id('d2_huy')}/cancel",
                             json={"reason": "Khách đặt nhầm màu, xin huỷ"})  # fmt: skip
+        with at(2, 20):  # bán liên tục: giá phơi đang hết, khách đặt trước (đã chuyển khoản, chờ lô bổ sung)
+            await self.order("pre_mai", "mai", [("p_gia", 1, "pre")])
         with at(1, 15):  # hàng giữ sẵn: một đơn đã giao cho hãng, một đơn mới sáng nay chờ gói
             await self.order("s_thao", "thao", [("p_kep", 2, None)])
         await self.order("s_lan", "lan", [("p_kep", 1, None)])
@@ -647,6 +650,18 @@ class Story:
             await self.call("POST", f"{url}/adjust", json={"mode": "delta", "quantity": -1, "kind": "damaged",
                                                            "reason": "Một bộ gãy lò xo khi kiểm hàng"})  # fmt: skip
             await self.call("PATCH", url, json={"low_stock_threshold": 8})
+
+    async def continuous(self) -> None:
+        """Bán liên tục: khăn tắm sau đợt 1 chuyển sang chỉ giữ sẵn (không đợt nữa, nhập tồn); giá phơi hết hàng
+        nhưng nhận đặt trước, giao trong khoảng 12 ngày."""
+        khan, gia = self.ids["prod_p_khan"], self.ids["prod_p_gia"]
+        await self.call("PATCH", f"{OWNER}/catalog/products/{khan}", json={"sale_mode": "in_stock"})
+        await self.call("POST", f"{OWNER}/orders/inventory", json={"product_id": khan, "on_hand": 12,
+                                                                    "note": "Lô khăn dư sau đợt 1"})  # fmt: skip
+        await self.call("PATCH", f"{OWNER}/catalog/products/{gia}", json={
+            "sale_mode": "in_stock", "preorder_enabled": True, "preorder_lead_days": 12})  # fmt: skip
+        await self.call("POST", f"{OWNER}/orders/inventory", json={"product_id": gia, "on_hand": 0,
+                                                                    "note": "Đã bán hết lô đầu"})  # fmt: skip
 
     async def src_of(self, key: str) -> str | None:
         from app.modules.content.models import ContentDraft, PostStatus, ScheduledPost

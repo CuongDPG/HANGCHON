@@ -97,9 +97,13 @@ export function InventoryTab() {
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-semibold">{r.name}</span>
                   <span className="text-[12.5px] text-ink-2 md:hidden">
-                    Trong kho {r.on_hand} · đã giữ {r.reserved} · đơn chờ {r.pending_orders_qty} · báo khi ≤ {r.low_stock_threshold}
+                    Trong kho {r.on_hand} · đã giữ {r.reserved} · đơn chờ {r.pending_orders_qty}
+                    {r.preorder_waiting ? ` · đặt trước ${r.preorder_waiting}` : ""} · báo khi ≤ {r.low_stock_threshold}
                     {r.threshold_is_default ? " (chung)" : ""}
                   </span>
+                  {r.preorder_waiting ? (
+                    <span className="hidden text-[12.5px] font-medium text-review md:block">Khách đặt trước {r.preorder_waiting} cái, chờ hàng</span>
+                  ) : null}
                   {r.last_counted_at ? (
                     <span className="hidden text-[12.5px] text-ink-2 md:block">
                       Đếm lần cuối <DateTime value={r.last_counted_at} format="date" />
@@ -151,7 +155,7 @@ function AddStockSheet({ open, onClose }: { open: boolean; onClose: () => void }
     const [product_id, variant_id] = pick.split("|");
     create.mutate(
       { product_id, variant_id: variant_id || null, on_hand: onHand, low_stock_threshold: toInt(threshold), note: note.trim() || undefined },
-      { onSuccess: (r) => (notifySuccess(`Đã thêm ${r.name}: ${r.on_hand} cái`), close()) },
+      { onSuccess: (r) => (notifySuccess(`Đã thêm ${r.name}: ${r.on_hand} cái${r.notice ? `. ${r.notice}` : ""}`), close()) },
     );
   };
   return (
@@ -255,7 +259,7 @@ function AdjustSheet({ row: current, onClose }: { row: InventoryRow | null; onCl
               n !== null &&
               adjust.mutate(
                 { id: row.inventory_item_id, mode, quantity: n, kind: mode === "set" ? "count" : kind, reason: reason.trim() },
-                { onSuccess: (r) => (notifySuccess(`Đã ghi: trong kho ${r.on_hand} cái`), close()) },
+                { onSuccess: (r) => (notifySuccess(`Đã ghi: trong kho ${r.on_hand} cái${r.notice ? `. ${r.notice}` : ""}`), close()) },
               )
             }
           >

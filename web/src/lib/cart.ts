@@ -12,10 +12,11 @@ import { useSyncExternalStore } from "react";
  */
 
 export type CartItem = {
-  /** `${productId}:${dropId ?? "stock"}:${variantId ?? ""}` */
+  /** `${productId}:${dropId ?? (preorder ? "pre" : "stock")}:${variantId ?? ""}` */
   key: string;
   productId: string;
   variantId?: string;
+  variantName?: string;
   slug: string;
   name: string;
   priceVnd: number;
@@ -23,6 +24,9 @@ export type CartItem = {
   /** Có = đặt trong đợt gom; không = hàng giữ sẵn. */
   dropId?: string;
   dropLabel?: string;
+  /** Đặt trước món giữ sẵn đang hết (giao trong khoảng `preorderDays` ngày). */
+  preorder?: boolean;
+  preorderDays?: number;
   quantity: number;
 };
 
@@ -32,8 +36,8 @@ const STORAGE_KEY = "hc_cart_v1";
 const MAX_QTY = 99;
 const EMPTY: CartItem[] = [];
 
-export function cartKey(item: Pick<CartItem, "productId" | "dropId" | "variantId">): string {
-  return `${item.productId}:${item.dropId ?? "stock"}:${item.variantId ?? ""}`;
+export function cartKey(item: Pick<CartItem, "productId" | "dropId" | "variantId" | "preorder">): string {
+  return `${item.productId}:${item.dropId ?? (item.preorder ? "pre" : "stock")}:${item.variantId ?? ""}`;
 }
 
 function clampQty(n: number): number {
@@ -82,15 +86,30 @@ export function cartSubtotal(items: CartItem[]): number {
   return items.reduce((s, i) => s + i.priceVnd * i.quantity, 0);
 }
 
-/** Nhóm theo đợt: mỗi đơn chỉ đặt trong một đợt (hàng giữ sẵn đi cùng đơn nào cũng được). */
-export function groupByDrop(items: CartItem[]): { dropId: string | null; label: string; items: CartItem[] }[] {
-  const groups = new Map<string, { dropId: string | null; label: string; items: CartItem[] }>();
+export type CartSource = "stock" | "drop" | "preorder";
+export type CartGroup = { source: CartSource; dropId: string | null; label: string; items: CartItem[] };
+
+export function sourceOf(i: Pick<CartItem, "dropId" | "preorder">): CartSource {
+  return i.dropId ? "drop" : i.preorder ? "preorder" : "stock";
+}
+
+/**
+ * Nhóm theo cách giao: hàng có sẵn (gửi ngay) → từng đợt mua chung → đặt trước. Mỗi nhóm thành một đơn riêng khi đặt,
+ * để món có sẵn không phải chờ đợt; mỗi lần đặt chỉ một đợt.
+ */
+export function groupBySource(items: CartItem[]): CartGroup[] {
+  const groups = new Map<string, CartGroup>();
   for (const i of items) {
-    const id = i.dropId ?? "";
-    if (!groups.has(id)) groups.set(id, { dropId: i.dropId ?? null, label: i.dropId ? (i.dropLabel ?? "Mua chung") : "Hàng có sẵn", items: [] });
+    const source = sourceOf(i);
+    const id = source === "drop" ? `drop:${i.dropId}` : source;
+    if (!groups.has(id)) {
+      const label = source === "drop" ? (i.dropLabel ?? "Mua chung") : source === "preorder" ? "Đặt trước" : "Hàng có sẵn";
+      groups.set(id, { source, dropId: i.dropId ?? null, label, items: [] });
+    }
     groups.get(id)!.items.push(i);
   }
-  return [...groups.values()];
+  const rank: Record<CartSource, number> = { stock: 0, drop: 1, preorder: 2 };
+  return [...groups.values()].sort((a, b) => rank[a.source] - rank[b.source]);
 }
 
 // ---- kho dùng chung trong trình duyệt ----------------------------------------------------------------------------

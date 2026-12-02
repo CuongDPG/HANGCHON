@@ -14,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import control
 from app.core import events
 from app.core.errors import AppError, BadRequest, Conflict, NotFound
-from app.modules.catalog.models import InventoryItem, InventoryMovement, Product, ProductStatus, ProductVariant
+from app.modules.catalog.models import (
+    InventoryItem,
+    InventoryMovement,
+    Product,
+    ProductStatus,
+    ProductVariant,
+    SaleMode,
+)
 from app.modules.control.models import User
 from app.modules.orders import drops, refs
 from app.modules.orders.schemas import InventoryMovementRow, InventoryRow, StockCandidate
@@ -40,11 +47,25 @@ REASON_LABELS = {
 }
 
 
-async def _row(db: AsyncSession, inv_id: uuid.UUID) -> InventoryRow:
+MODE_SWITCH_NOTICE = "Món đang chỉ bán theo đợt nên đã tự chuyển sang «Cả hai» để bán phần có sẵn."
+
+
+async def _row(db: AsyncSession, inv_id: uuid.UUID, *, switched: bool = False) -> InventoryRow:
     for r in await drops.inventory_rows(db):
         if r.inventory_item_id == inv_id:
-            return r
+            return r.model_copy(update={"notice": MODE_SWITCH_NOTICE}) if switched else r
     raise NotFound("Không thấy món trong tồn kho.")
+
+
+async def _mode_switched(db: AsyncSession, product_id: uuid.UUID, before: SaleMode | None) -> bool:
+    """catalog tự chuyển món «Theo đợt» sang «Cả hai» khi có tồn (đọc lại để báo chị trong kết quả)."""
+    if before != SaleMode.DROP:
+        return False
+    p = await db.get(Product, product_id)
+    if p is None:
+        return False
+    await db.refresh(p, ["sale_mode"])
+    return p.sale_mode == SaleMode.BOTH
 
 
 async def _request(db: AsyncSession, payload: dict[str, Any]) -> InventoryItem:
@@ -95,6 +116,7 @@ async def create(
             raise BadRequest("Phân loại không thuộc món này.")
     if await refs.inventory_for(db, product_id, variant_id) is not None:
         raise Conflict("Món này đã có trong tồn kho, chị điều chỉnh ở dòng của nó.", code="inventory_exists")
+    mode_before = p.sale_mode
     request_id = uuid.uuid4()
     inv = await _request(
         db,
@@ -110,7 +132,7 @@ async def create(
         summary=f"Tồn đầu kỳ {p.name}: {on_hand} cái", data={"on_hand": on_hand, "threshold": threshold},
     )  # fmt: skip
     await drops.check_low_stock_keys(db, {(product_id, variant_id)})
-    return await _row(db, inv.id)
+    return await _row(db, inv.id, switched=await _mode_switched(db, product_id, mode_before))
 
 
 async def _get(db: AsyncSession, inv_id: uuid.UUID) -> InventoryItem:
@@ -130,6 +152,8 @@ async def adjust(
     if mode == "delta" and quantity == 0:
         raise BadRequest("Chị ghi số lượng cần cộng hoặc trừ.")
     delta = target - inv.on_hand
+    p = await db.get(Product, inv.product_id)
+    mode_before = p.sale_mode if p else None
     await _request(
         db,
         {
@@ -146,7 +170,7 @@ async def adjust(
     )  # fmt: skip
     if delta < 0:
         await drops.check_low_stock_keys(db, {(inv.product_id, inv.variant_id)})
-    return await _row(db, inv.id)
+    return await _row(db, inv.id, switched=await _mode_switched(db, inv.product_id, mode_before))
 
 
 async def set_threshold(db: AsyncSession, user: User, inv_id: uuid.UUID, threshold: int | None) -> InventoryRow:

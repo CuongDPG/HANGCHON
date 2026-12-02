@@ -19,7 +19,7 @@ import logging
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 import jwt
@@ -38,7 +38,7 @@ from app.core.security import hmac_sha256
 from app.core.timeutil import now_utc
 from app.integrations import notify as notify_api
 from app.integrations.notify import OutboundNotification
-from app.modules.orders import service
+from app.modules.orders import preorders, service
 from app.modules.orders.models import Customer, CustomerLoginCode, Order, OrderStatus
 from app.modules.orders.util import normalize_phone, order_access_token
 
@@ -94,6 +94,7 @@ class MyOrder(BaseModel):
     total_vnd: int
     items_summary: str
     item_count: int
+    preorder_eta: date | None = Field(default=None, description="Đơn đặt trước còn chờ hàng: ngày giao dự kiến")
 
 
 # ---- liên hệ, mã, phiên --------------------------------------------------------------------------------------------
@@ -313,4 +314,8 @@ def _my_order(o: Order) -> MyOrder:
         placed_at=o.placed_at, total_vnd=o.total_vnd,
         items_summary=", ".join(names[:3]) + (f" và {len(names) - 3} món khác" if len(names) > 3 else ""),
         item_count=sum(i.quantity for i in o.items),
+        preorder_eta=preorders.eta_of(o) if o.raw.get("preorder_lead_days") and o.status in WAITING else None,
     )  # fmt: skip
+
+
+WAITING = (OrderStatus.PENDING_PAYMENT, OrderStatus.CONFIRMED, OrderStatus.AWAITING_STOCK)

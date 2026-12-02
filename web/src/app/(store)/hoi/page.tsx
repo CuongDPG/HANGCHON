@@ -7,11 +7,11 @@ import { catalogApi } from "@/lib/api/catalog";
 
 export const metadata: Metadata = {
   title: "Hỏi trợ lý",
-  description: "Hỏi về món hàng, cách dùng, đợt mua chung. Câu nào trợ lý chưa chắc, mình sẽ tự trả lời bạn.",
+  description: "Hỏi về món hàng, cách dùng, hàng có sẵn hay đặt trước. Câu nào trợ lý chưa chắc, mình sẽ tự trả lời bạn.",
   alternates: { canonical: "/hoi" },
 };
 
-const SUGGESTIONS = ["Có bình giữ nhiệt nào nhẹ không?", "Món nào dùng được cho bé?", "Đợt này bao giờ hàng về?"];
+const SUGGESTIONS = ["Có bình giữ nhiệt nào nhẹ không?", "Món nào dùng được cho bé?", "Món nào đang có sẵn, giao ngay?"];
 
 /** Hỏi trợ lý (e7). `?mon=<slug>` → hỏi về đúng một món. */
 export default function AskPage({ searchParams }: PageProps<"/hoi">) {
@@ -49,7 +49,7 @@ async function AskBody({ searchParams }: { searchParams: PageProps<"/hoi">["sear
     <>
       <PageHeader
         title={name ? `Hỏi về ${name}` : "Hỏi trợ lý"}
-        description="Hỏi về món hàng, cách dùng, đợt mua chung. Câu nào trợ lý chưa chắc, mình sẽ tự trả lời bạn."
+        description="Hỏi về món hàng, cách dùng, hàng có sẵn hay đặt trước. Câu nào trợ lý chưa chắc, mình sẽ tự trả lời bạn."
         backHref={name && slug ? `/san-pham/${slug}` : undefined}
       />
       <Suspense fallback={<Skeleton className="h-40 w-full" />}>

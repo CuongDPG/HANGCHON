@@ -34,5 +34,5 @@ export default function ShelfPage({ searchParams }: PageProps<"/">) {
 async function ShelfBody({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
-  return <ShelfResults q={one(sp.q)?.trim() || null} nhom={one(sp.nhom)} />;
+  return <ShelfResults q={one(sp.q)?.trim() || null} nhom={one(sp.nhom)} coSan={!!one(sp.co_san)} />;
 }

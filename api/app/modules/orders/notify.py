@@ -52,6 +52,7 @@ TEMPLATE_LABELS: dict[str, str] = {
     "payment_confirmed": "Đã nhận tiền",
     "payment_reminder": "Nhắc chuyển khoản",
     "stock_arriving": "Hàng đang về",
+    "preorder_ready": "Hàng đặt trước đã về",
     "shipped": "Đã giao cho hãng vận chuyển",
     "out_for_delivery": "Đang giao tới khách",
     "delivered": "Đã giao xong",
@@ -68,6 +69,7 @@ DEFAULT_TEMPLATES: dict[str, str] = {
         "Mình giữ suất tới {han_tra}, quá hạn suất sẽ được nhường cho người khác. {link}"
     ),
     "stock_arriving": "Hàng của đơn {ma_don} đang trên đường về Việt Nam, dự kiến về {ngay_ve_ngan}. Theo dõi: {link}",
+    "preorder_ready": "Hàng đặt trước của đơn {ma_don} đã về kho, mình kiểm từng món rồi gửi bạn trong 1–2 ngày. {link}",
     "shipped": "Đơn {ma_don} đã giao cho {hang}, mã vận đơn {ma_van_don}. {thu_ho}",
     "out_for_delivery": "Đơn {ma_don} đang được giao tới bạn. {thu_ho}",
     "delivered": "Đơn {ma_don} đã giao xong. Cảm ơn {ten}! Có điều gì chưa ưng bạn nhắn lại giúp mình nhé.",
@@ -104,6 +106,7 @@ EVENT_OF: dict[str, NotificationEvent] = {
     "payment_confirmed": NotificationEvent.PAYMENT_CONFIRMED,
     "payment_reminder": NotificationEvent.PAYMENT_REMINDER,
     "stock_arriving": NotificationEvent.STOCK_ARRIVING,
+    "preorder_ready": NotificationEvent.STOCK_ARRIVING,
     "shipped": NotificationEvent.SHIPPED,
     "out_for_delivery": NotificationEvent.OUT_FOR_DELIVERY,
     "delivered": NotificationEvent.DELIVERED,

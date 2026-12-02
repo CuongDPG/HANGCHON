@@ -50,3 +50,12 @@ async def _sale_resume(db: AsyncSession, payload: dict[str, Any]) -> None:
     from app.modules.orders import delist
 
     await delist.on_resume(db, payload)
+
+
+@events.on("inventory.restocked")
+async def _restocked(db: AsyncSession, payload: dict[str, Any]) -> None:
+    """Bán liên tục: món giữ sẵn có thêm hàng → dành cho đơn đặt trước cũ nhất trước (FIFO), đơn đủ hàng → chờ giao."""
+    from app.modules.orders import preorders
+
+    variant = uuid.UUID(str(payload["variant_id"])) if payload.get("variant_id") else None
+    await preorders.allocate(db, {(uuid.UUID(str(payload["product_id"])), variant)})

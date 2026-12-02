@@ -13,7 +13,7 @@ from app.core.enums import Channel, ShippingStatus
 from app.core.timeutil import to_local
 from app.integrations import get_driver
 from app.modules.catalog.models import Drop, DropStatus
-from app.modules.orders import refs, service
+from app.modules.orders import preorders, refs, service
 from app.modules.orders.models import (
     Order,
     OrderEvent,
@@ -31,6 +31,7 @@ from app.modules.orders.schemas import (
     PublicReturn,
     PublicReviewLink,
     PublicShipment,
+    SplitOrderRef,
     TimelineStep,
 )
 from app.modules.orders.shipping import FINAL
@@ -157,6 +158,17 @@ async def timeline(
             meta=None if arrived else (f"Dự kiến {_d(eta)}" if eta else None),
         ))  # fmt: skip
     else:
+        if order.raw.get("preorder_lead_days"):  # đơn đặt trước: chặng chờ hàng về kho
+            pre_eta = preorders.eta_of(order)
+            got = order.status in AFTER_ARRIVAL or order.status == OrderStatus.RETURNED
+            steps.append(TimelineStep(
+                key="preorder", title="Hàng đặt trước về kho" if got else "Chờ hàng đặt trước về",
+                status="done" if got else "todo",
+                at=next((e.occurred_at for e in evs if e.status == OrderStatus.READY_TO_SHIP), None),
+                meta=None if got or not pre_eta else f"Dự kiến giao khoảng {_d(pre_eta)}",
+            ))  # fmt: skip
+            if order.status == OrderStatus.AWAITING_STOCK:
+                headline = "Chờ hàng đặt trước về" + (f", dự kiến giao khoảng {_d(pre_eta)}" if pre_eta else "")
         packed = sh is not None or order.status in (OrderStatus.SHIPPING, OrderStatus.DELIVERED, OrderStatus.COMPLETED)
         steps.append(
             TimelineStep(
@@ -201,6 +213,32 @@ async def timeline(
     if order.payment_method == PaymentMethod.BANK_TRANSFER and not paid:
         headline = "Chờ bạn chuyển khoản"
     return _finish(steps), headline
+
+
+KIND_LABELS = {"stock": "Hàng có sẵn", "drop": "Mua chung", "preorder": "Đặt trước"}
+
+
+def order_kind(order: Order) -> str:
+    if order.drop_id:
+        return "drop"
+    return "preorder" if order.raw.get("preorder_lead_days") else "stock"
+
+
+async def split_refs(db: AsyncSession, order: Order) -> list[SplitOrderRef]:
+    """Các đơn đặt cùng lần với đơn này (giỏ lẫn nguồn giao được tách ở bước đặt hàng)."""
+    group = (order.raw or {}).get("split_group")
+    if not group:
+        return []
+    rows = (
+        await db.execute(select(Order).where(Order.raw["split_group"].astext == str(group)).order_by(Order.created_at))
+    ).scalars()
+    return [
+        SplitOrderRef(
+            code=o.code, token=order_access_token(o.id), kind=order_kind(o), label=KIND_LABELS[order_kind(o)],  # type: ignore[arg-type]
+            total_vnd=o.total_vnd, amount_due_vnd=service.amount_due(o),
+        )
+        for o in rows
+    ]  # fmt: skip
 
 
 async def public_view(db: AsyncSession, order: Order) -> PublicOrderOut:
@@ -274,4 +312,6 @@ async def public_view(db: AsyncSession, order: Order) -> PublicOrderOut:
             for r in review_rows if r.status in (ReviewStatus.REQUESTED, ReviewStatus.SUBMITTED,
                                                  ReviewStatus.PENDING_REVIEW, ReviewStatus.PUBLISHED)
         ],
+        preorder_eta=preorders.eta_of(order) if order.raw.get("preorder_lead_days") else None,
+        split_orders=await split_refs(db, order),
     )  # fmt: skip

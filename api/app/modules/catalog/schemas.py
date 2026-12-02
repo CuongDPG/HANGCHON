@@ -59,6 +59,8 @@ class ProductOut(ORM):
     status: ProductStatus
     published_at: datetime | None
     sale_mode: SaleMode
+    preorder_enabled: bool = False
+    preorder_lead_days: int | None = None
     price_vnd: int
     compare_at_price_vnd: int | None
     landed_cost_vnd: int | None
@@ -288,6 +290,8 @@ class ProductPatch(BaseModel):
     compare_at_price_vnd: int | None = Field(default=None, ge=0)
     category_id: uuid.UUID | None = None
     sale_mode: SaleMode | None = None
+    preorder_enabled: bool | None = None
+    preorder_lead_days: int | None = Field(default=None, ge=1, le=180)
     reason_selected: str | None = None
     not_satisfied: str | None = None
     trial_days: int | None = Field(default=None, ge=0, le=3650)
@@ -454,6 +458,8 @@ class ProductCard(BaseModel):
     drop: DropRef | None
     stock: int
     available: bool
+    availability: Literal["in_stock", "drop", "preorder", "sold_out"] = "sold_out"
+    preorder_lead_days: int | None = Field(default=None, description="Có = hết hàng vẫn đặt trước, giao trong N ngày")
 
 
 class Chip(BaseModel):
@@ -468,6 +474,17 @@ class ShelfOut(BaseModel):
     items: list[ProductCard]
     query: str | None
     category: str | None
+    in_stock: bool = False
+    in_stock_count: int = 0
+
+
+class PublicVariant(BaseModel):
+    id: str
+    name: str
+    options: dict[str, Any]
+    price_vnd: int
+    stock: int
+    in_drop: bool
 
 
 class ReviewPhoto(BaseModel):
@@ -520,6 +537,7 @@ class ProductDetail(ProductCard):
     gtin: str | None
     shipping_notes: list[Any]
     sale_mode: str
+    variants: list[PublicVariant] = Field(default_factory=list)
     seo_title: str | None
     seo_description: str | None
     published_at: datetime | None
@@ -693,6 +711,10 @@ class VoiceIssue(BaseModel):
 
 class DeskProduct(ProductOut):
     images: list[DeskImageSet] = Field(default_factory=list)
+    stock_on_hand: int = Field(default=0, description="Tồn trong kho (cộng các phân loại)")
+    stock_available: int = Field(default=0, description="Còn bán được: đã trừ phần giữ cho đơn và đặt trước đang chờ")
+    preorder_waiting: int = Field(default=0, description="Số cái khách đặt trước đang chờ hàng")
+    preorder_default_lead_days: int = 14
     candidate_title: str | None = None
     voice_issues: list[VoiceIssue] = Field(default_factory=list)
 

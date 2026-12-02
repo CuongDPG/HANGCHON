@@ -231,6 +231,9 @@ control.register_setting(
 )
 control.register_setting("orders.default_weight_grams", "Cân nặng mặc định mỗi món (gram)", 500, group=GROUP)
 control.register_setting("orders.low_stock_default_threshold", "Ngưỡng báo sắp hết (cái)", 3, group=GROUP)
+control.register_setting(
+    "orders.preorder_default_lead_days", "Đặt trước: giao trong khoảng (ngày), khi món chưa đặt riêng", 14, group=GROUP
+)
 
 
 # ---- «Hôm nay» -----------------------------------------------------------------------------------------------------

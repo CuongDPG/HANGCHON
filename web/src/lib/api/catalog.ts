@@ -54,9 +54,16 @@ export type ProductCard = {
   rating_avg: number | null;
   review_count: number;
   drop: DropRef | null;
+  /** Số cái khách mua ngay được (đã trừ phần giữ cho đơn và phần đặt trước đang chờ). */
   stock: number;
   available: boolean;
+  /** Nhãn bán liên tục: «Có sẵn» · «Đang mở đợt» · «Đặt trước» · «Hết hàng». */
+  availability: Availability;
+  /** Có = hết hàng vẫn đặt trước được, giao trong khoảng N ngày. */
+  preorder_lead_days: number | null;
 };
+
+export type Availability = "in_stock" | "drop" | "preorder" | "sold_out";
 
 export type Shelf = {
   total: number;
@@ -64,7 +71,11 @@ export type Shelf = {
   items: ProductCard[];
   query: string | null;
   category: string | null;
+  in_stock: boolean;
+  in_stock_count: number;
 };
+
+export type PublicVariant = { id: string; name: string; options: Record<string, string>; price_vnd: number; stock: number; in_drop: boolean };
 
 export type Funnel = { viewed?: number | null; compared?: number | null; tried?: number | null; selected?: number | null };
 export type Spec = { label: string; value: string; source?: string | null };
@@ -98,6 +109,7 @@ export type ProductDetail = ProductCard & {
   gtin: string | null;
   shipping_notes: string[];
   sale_mode: string;
+  variants: PublicVariant[];
   seo_title: string | null;
   seo_description: string | null;
   published_at: string | null;
@@ -223,12 +235,16 @@ export type SitemapEntry = { path: string; lastmod: string | null; priority: num
 /* ---------------- gọi API công khai ---------------- */
 
 export const catalogApi = {
-  shelf: (query: { q?: string | null; nhom?: string | null } = {}) => api.get<Shelf>("/api/store/catalog/shelf", { query }),
+  shelf: (query: { q?: string | null; nhom?: string | null; co_san?: boolean } = {}) =>
+    api.get<Shelf>("/api/store/catalog/shelf", { query: { q: query.q, nhom: query.nhom, co_san: query.co_san ? "true" : undefined } }),
   product: (slug: string) => api.get<ProductDetail>(`/api/store/catalog/products/${encodeURIComponent(slug)}`),
   drops: () => api.get<DropsOverview>("/api/store/catalog/drops"),
   drop: (slug: string) => api.get<DropDetail>(`/api/store/catalog/drops/${encodeURIComponent(slug)}`),
   remind: (slug: string, contact: string) =>
     api.post<{ added: boolean }>(`/api/store/catalog/drops/${encodeURIComponent(slug)}/remind`, { contact }),
+  /** «Báo mình khi có hàng» ở trang sản phẩm. */
+  remindProduct: (slug: string, contact: string) =>
+    api.post<{ added: boolean }>(`/api/store/catalog/products/${encodeURIComponent(slug)}/remind`, { contact }),
   about: () => api.get<About>("/api/store/catalog/about"),
   finds: () => api.get<FindRequestsPage>("/api/store/catalog/finds"),
   createFind: (input: FindRequestInput) =>
@@ -275,6 +291,13 @@ export type DeskProduct = {
   status: ProductStatus;
   published_at: string | null;
   sale_mode: "drop" | "in_stock" | "both";
+  preorder_enabled: boolean;
+  preorder_lead_days: number | null;
+  /** Cài đặt chung khi món chưa đặt số ngày riêng. */
+  preorder_default_lead_days: number;
+  stock_on_hand: number;
+  stock_available: number;
+  preorder_waiting: number;
   price_vnd: number;
   compare_at_price_vnd: number | null;
   selected_count: number;
@@ -312,6 +335,8 @@ export type ProductPatch = Partial<
     | "compare_at_price_vnd"
     | "category_id"
     | "sale_mode"
+    | "preorder_enabled"
+    | "preorder_lead_days"
     | "reason_selected"
     | "not_satisfied"
     | "trial_days"
