@@ -46,12 +46,27 @@ def _d(v: date | None) -> str | None:
     return v.strftime("%d/%m") if v else None
 
 
-async def payment_info(order: Order) -> PaymentInfo | None:
+async def payment_info(db: AsyncSession, order: Order) -> PaymentInfo | None:
     if order.payment_method != PaymentMethod.BANK_TRANSFER:
         return PaymentInfo(
             method=order.payment_method, transfer_content=None, bank_code=None, account_no=None, account_name=None,
             amount_due_vnd=order.cod_amount_vnd, qr_url=None, qr_payload=None, due_at=None,
         )  # fmt: skip
+    if order.raw.get("split_group") and order.status != OrderStatus.CANCELLED:
+        # giỏ tách nhiều đơn: mọi đơn của giỏ hiện cùng một lần chuyển (mã đơn đầu giỏ, tổng phần còn phải trả)
+        group = await service.group_orders(db, order)
+        owing = service.owing_orders(group)
+        if owing:
+            payer = group[0]
+            total = sum(service.amount_due(o) for o in owing)
+            req = await get_driver("payments").create_request(code_suffix(payer.code), total)
+            dues = [o.payment_due_at for o in owing if o.payment_due_at]
+            return PaymentInfo(
+                method=order.payment_method, transfer_content=payer.transfer_content or req.transfer_content,
+                bank_code=req.bank_code, account_no=req.account_no, account_name=req.account_name,
+                amount_due_vnd=total, qr_url=f"/api/store/orders/{order.code}/qr.svg?t={order_access_token(order.id)}",
+                qr_payload=req.qr_payload, due_at=min(dues) if dues else None, group_codes=[o.code for o in owing],
+            )  # fmt: skip
     due = service.amount_due(order)
     if due <= 0:
         return PaymentInfo(
@@ -218,20 +233,14 @@ async def timeline(
 KIND_LABELS = {"stock": "Hàng có sẵn", "drop": "Mua chung", "preorder": "Đặt trước"}
 
 
-def order_kind(order: Order) -> str:
-    if order.drop_id:
-        return "drop"
-    return "preorder" if order.raw.get("preorder_lead_days") else "stock"
+order_kind = service.order_kind
 
 
 async def split_refs(db: AsyncSession, order: Order) -> list[SplitOrderRef]:
     """Các đơn đặt cùng lần với đơn này (giỏ lẫn nguồn giao được tách ở bước đặt hàng)."""
-    group = (order.raw or {}).get("split_group")
-    if not group:
+    if not (order.raw or {}).get("split_group"):
         return []
-    rows = (
-        await db.execute(select(Order).where(Order.raw["split_group"].astext == str(group)).order_by(Order.created_at))
-    ).scalars()
+    rows = await service.group_orders(db, order)
     return [
         SplitOrderRef(
             code=o.code, token=order_access_token(o.id), kind=order_kind(o), label=KIND_LABELS[order_kind(o)],  # type: ignore[arg-type]
@@ -300,7 +309,7 @@ async def public_view(db: AsyncSession, order: Order) -> PublicOrderOut:
         deposit_required_vnd=order.deposit_required_vnd, cod_amount_vnd=order.cod_amount_vnd,
         recipient_name=order.recipient_name, recipient_phone=order.recipient_phone, address_line=order.address_line,
         ward=order.ward, district=order.district, province=order.province, customer_note=order.customer_note,
-        placed_at=order.placed_at, payment=await payment_info(order), drop=refs.drop_brief(drop), timeline=steps,
+        placed_at=order.placed_at, payment=await payment_info(db, order), drop=refs.drop_brief(drop), timeline=steps,
         events=[PublicEvent(title=e.title, detail=e.detail, occurred_at=e.occurred_at) for e in visible[:20]],
         shipment=PublicShipment(carrier=sh.carrier, tracking_code=sh.tracking_code, status=sh.status) if sh else None,
         returns=[PublicReturn(code=r.code, kind=r.kind, status=r.status, created_at=r.created_at) for r in rets],

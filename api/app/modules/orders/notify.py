@@ -169,6 +169,23 @@ def base_values(order: Order, *, drop_arrival: str | None = None) -> dict[str, A
     }
 
 
+def group_values(orders: list[Order], need: int, content: str | None) -> dict[str, Any]:
+    """Giỏ tách nhiều đơn, chuyển khoản một lần: ô mẫu cho MỘT tin gộp cả giỏ (gửi kèm đơn đầu giỏ) thay vì mỗi đơn
+    một tin đòi tiền riêng."""
+    return {
+        "ma_don": ", ".join(o.code for o in orders),
+        "mon": ", ".join(f"{i.name} x{i.quantity}" for o in orders for i in o.items),
+        "tong_tien": vnd(sum(o.total_vnd for o in orders)),
+        "can_tra": vnd(need),
+        "noi_dung_ck": content or "",
+        "cach_tra": (
+            f"Bạn chuyển khoản một lần {vnd(need)} cho cả {len(orders)} đơn với nội dung «{content}» nhé."
+            if need > 0
+            else ""
+        ),
+    }
+
+
 async def _recipient(db: AsyncSession, order: Order, channel: Channel) -> str | None:
     if order.customer_id:
         ident = (

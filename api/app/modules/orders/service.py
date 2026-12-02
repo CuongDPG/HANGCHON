@@ -961,3 +961,37 @@ def recompute_payment_state(order: Order) -> None:
         order.payment_state = PaymentState.PARTIALLY_PAID
     else:
         order.payment_state = PaymentState.UNPAID
+
+
+# ---- giỏ tách nhiều đơn, trả một lần ---------------------------------------------------------------------------------
+# Giỏ lẫn nguồn giao được tách thành nhiều đơn (`raw["split_group"]`) nhưng khách chuyển khoản MỘT lần cho cả giỏ:
+# nội dung chuyển khoản là mã đơn đầu của giỏ (thứ tự tạo = SPLIT_ORDER), số tiền = tổng phần còn phải trả của các
+# đơn đang chờ chuyển khoản. Khớp tiền chia khoản chuyển cho từng đơn (xem payments.apply_transfer).
+
+
+async def group_orders(db: AsyncSession, order: Order, *, lock: bool = False) -> list[Order]:
+    """Các đơn cùng giỏ với `order` theo thứ tự tạo (= SPLIT_ORDER); đơn không tách → [order]."""
+    group = (order.raw or {}).get("split_group")
+    if not group:
+        return [order]
+    q = select(Order).where(Order.raw["split_group"].astext == str(group)).order_by(Order.id)
+    if lock:
+        q = q.with_for_update()  # khoá theo id: hai khoản chuyển cùng giỏ tới cùng lúc không khoá chéo
+    rows = list((await db.execute(q)).scalars())
+    return sorted(rows, key=lambda o: (SPLIT_ORDER.index(order_kind(o)), o.created_at))
+
+
+def order_kind(order: Order) -> str:
+    """Loại đơn trong giỏ tách: hàng có sẵn / mua chung (đợt) / đặt trước."""
+    if order.drop_id:
+        return "drop"
+    return "preorder" if (order.raw or {}).get("preorder_lead_days") else "stock"
+
+
+def owing_orders(orders: list[Order]) -> list[Order]:
+    """Đơn trong giỏ còn chờ chuyển khoản (chưa xác nhận) và còn phải trả."""
+    return [
+        o
+        for o in orders
+        if o.payment_method == PaymentMethod.BANK_TRANSFER and o.status == OrderStatus.PENDING_PAYMENT and amount_due(o)
+    ]
