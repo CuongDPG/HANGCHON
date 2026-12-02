@@ -121,6 +121,66 @@ async def sync_products(db: AsyncSession, mk: Channel) -> MarketplaceSyncOut:
     return out
 
 
+# ---- tự đồng bộ tồn lên sàn (bán liên tục) -------------------------------------------------------------------------
+
+
+def _stopped(li: MarketplaceListing) -> bool:
+    """Chị đã «Ngừng bán» món này trên sàn (delist) mà chưa mở bán lại → không đẩy tồn (sẽ mở bán ngầm)."""
+    rec = (li.data or {}).get("stop") or {}
+    return rec.get("outcome") in ("deactivated", "stock_zero") and not rec.get("restored_at")
+
+
+async def listing_stock(db: AsyncSession, li: MarketplaceListing) -> int:
+    """Số đẩy lên sàn: còn bán được của đúng món/phân loại; món không còn bán giữ sẵn trên web → 0."""
+    p = await db.get(Product, li.product_id)
+    if p is None or p.status != ProductStatus.PUBLISHED or p.sale_mode not in (SaleMode.IN_STOCK, SaleMode.BOTH):
+        return 0
+    inv = await refs.inventory_for(db, li.product_id, li.variant_id)
+    if inv is None:
+        return 0
+    return max(0, inv.on_hand - inv.reserved - await service.pending_stock_qty(db, li.product_id, li.variant_id))
+
+
+async def push_stock(db: AsyncSession) -> MarketplaceSyncOut:
+    """Đẩy tồn của mọi món đã nối sàn khi số còn bán được khác số đã báo sàn. Idempotent (so với `synced_stock`);
+    sàn lỗi thì ghi lỗi vào món, lượt sau (cron mỗi phút `orders.push_marketplace_stock`) tự thử lại."""
+    out = MarketplaceSyncOut()
+    rows = list(
+        (
+            await db.execute(
+                select(MarketplaceListing).where(
+                    MarketplaceListing.external_id.is_not(None), MarketplaceListing.marketplace.in_(MARKETPLACES)
+                )
+            )
+        ).scalars()
+    )
+    for li in rows:
+        if _stopped(li):
+            continue
+        stock = await listing_stock(db, li)
+        if stock == li.synced_stock and not li.error:
+            out.skipped += 1
+            continue
+        try:
+            await driver_for(li.marketplace).update_stock(li.marketplace, li.external_id, stock)
+        except Exception as e:  # sàn lỗi / mạng lỗi: giữ số cũ để lượt sau thử lại
+            msg = e.message if isinstance(e, IntegrationError) else str(e)
+            li.error = f"Đẩy tồn lỗi: {msg}"[:500]
+            li.data = {**(li.data or {}), "stock_error_at": now_utc().isoformat()}
+            out.errors.append(f"{MK_NAMES.get(li.marketplace, li.marketplace.value)}: {msg}")
+            log.warning("Đẩy tồn lên %s lỗi: %s", li.marketplace.value, msg)
+            continue
+        li.synced_stock = stock
+        li.last_synced_at = now_utc()
+        li.error = None
+        if li.status != ListingStatus.ERROR:
+            li.status = ListingStatus.ACTIVE if stock > 0 else ListingStatus.INACTIVE
+        li.data = {k: v for k, v in (li.data or {}).items() if k != "stock_error_at"}
+        out.synced += 1
+    await db.flush()
+    return out
+
+
 async def _product_for_sku(db: AsyncSession, mk: Channel, sku: str) -> Product | None:
     listing = (
         await db.execute(

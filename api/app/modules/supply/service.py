@@ -661,6 +661,23 @@ def _language_for(supplier: Supplier | None, currency: str) -> Language:
     return Language.JA if currency == "JPY" else Language.ZH
 
 
+async def _check_restock_lines(db: AsyncSession, lines: list[dict[str, Any]]) -> None:
+    """Đơn nhập bù cộng vào tồn kho khi lô về → mỗi dòng phải chỉ rõ món (và phân loại đúng của món đó)."""
+    from app.modules.catalog.models import ProductVariant  # chỉ đọc
+
+    for ln in lines:
+        if not ln.get("product_id"):
+            raise BadRequest(
+                "Mỗi dòng nhập bù phải chọn món để khi hàng về cộng đúng vào tồn kho.", code="restock_no_product"
+            )
+        if await db.get(Product, ln["product_id"]) is None:
+            raise NotFound("Không tìm thấy món.")
+        if ln.get("variant_id"):
+            v = await db.get(ProductVariant, ln["variant_id"])
+            if v is None or v.product_id != uuid.UUID(str(ln["product_id"])):
+                raise BadRequest("Phân loại không thuộc món đã chọn.", code="restock_bad_variant")
+
+
 async def create_po(
     db: AsyncSession, data: dict[str, Any], *, ai_generated: bool = False, compose: bool = True
 ) -> PurchaseOrder:
@@ -669,6 +686,8 @@ async def create_po(
     agent = await _supplier(db, data.get("agent_supplier_id"))
     if supplier is not None and supplier.is_blocked:
         raise BadRequest(f"Chị đã chặn «{supplier.name}», không đặt hàng được.", code="supplier_blocked")
+    if kind == POKind.RESTOCK:
+        await _check_restock_lines(db, data["lines"])
     currency = str(data.get("currency") or "CNY").upper()
     params = await cost_params(db)
     fx = _d(params.fx_rates.get(currency, 1)) if currency != "VND" else Decimal(1)
@@ -692,13 +711,11 @@ async def create_po(
     for i, ln in enumerate(data["lines"]):
         qty = int(ln["quantity"])
         price = _d(ln["unit_price_amount"])
-        unit_cost = None
-        if ln.get("candidate_id"):
-            sheet = await current_sheet(db, candidate_id=ln["candidate_id"])
-            unit_cost = sheet.landed_cost_vnd if sheet else None
+        unit_cost = await line_unit_cost(db, ln.get("product_id"), ln.get("candidate_id"))
         po.lines.append(
             PurchaseOrderLine(
                 position=i, candidate_id=ln.get("candidate_id"), product_id=ln.get("product_id"),
+                variant_id=ln.get("variant_id"),
                 description=ln["description"], source_url=ln.get("source_url"), variant_spec=ln.get("variant_spec") or {},
                 quantity=qty, unit_price_amount=price, line_total_amount=price * qty, unit_cost_vnd=unit_cost,
             )
@@ -709,6 +726,23 @@ async def create_po(
     if compose:
         await compose_po_message(db, po, supplier, agent)
     return po
+
+
+async def line_unit_cost(db: AsyncSession, product_id: Any, candidate_id: Any) -> int | None:
+    """Giá vốn về tay dự kiến mỗi cái cho dòng đơn (catalog ghi sang tồn khi nhận lô nhập bù): bảng giá vốn của ứng
+    viên → của sản phẩm → của ứng viên gốc của sản phẩm → giá vốn chụp lúc đặt giá bán."""
+    if candidate_id:
+        sheet = await current_sheet(db, candidate_id=candidate_id)
+        return sheet.landed_cost_vnd if sheet else None
+    if not product_id:
+        return None
+    sheet = await current_sheet(db, product_id=product_id)
+    p = await db.get(Product, product_id) if sheet is None else None
+    if p is not None and p.candidate_id:
+        sheet = await current_sheet(db, candidate_id=p.candidate_id)
+    if sheet is not None:
+        return sheet.landed_cost_vnd
+    return p.landed_cost_vnd if p is not None else None
 
 
 def recompute_totals(po: PurchaseOrder) -> None:
@@ -776,7 +810,7 @@ async def submit_po(db: AsyncSession, po: PurchaseOrder) -> PurchaseOrder:
     if not po.lines:
         raise BadRequest("Đơn chưa có dòng hàng nào.")
     supplier = await _supplier(db, po.supplier_id)
-    kind = "đặt mẫu" if po.kind == POKind.SAMPLE else "đặt lô"
+    kind = {POKind.SAMPLE: "đặt mẫu", POKind.BATCH: "đặt lô", POKind.RESTOCK: "nhập bù"}[po.kind]
     outcome = await control.propose(
         "supply.place_order",
         f"Duyệt {kind} {po.code}" + (f" · {supplier.name}" if supplier else ""),
@@ -794,6 +828,8 @@ async def submit_po(db: AsyncSession, po: PurchaseOrder) -> PurchaseOrder:
     if outcome.status == "pending":
         po.status = POStatus.PENDING_APPROVAL
         po.approval_item_id = outcome.item_id
+        # đơn nhập bù gom từ hàng đặt trước: việc «gom» (nếu còn chờ) nhường cho việc duyệt đặt hàng này
+        await control.cancel_pending(db, action="supply.preorder_restock", ref_type="purchase_orders", ref_id=po.id)
     await db.flush()
     return po
 
@@ -940,7 +976,8 @@ async def set_po_status(
         if po.status in (POStatus.PARTIALLY_RECEIVED, POStatus.RECEIVED):
             raise Conflict("Hàng đã về, không huỷ đơn được.")
         po.status = POStatus.CANCELLED
-        await control.cancel_pending(db, action="supply.place_order", ref_type="purchase_orders", ref_id=po.id)
+        for action in ("supply.place_order", "supply.preorder_restock"):
+            await control.cancel_pending(db, action=action, ref_type="purchase_orders", ref_id=po.id)
     if note:
         po.notes = (po.notes + "\n" if po.notes else "") + note
     await control.audit(

@@ -6,13 +6,22 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.storage import get_storage
 from app.core.timeutil import to_local
-from app.modules.catalog.models import Drop, Product, Review, ReviewStatus
+from app.modules.catalog.models import (
+    Drop,
+    DropItem,
+    DropStatus,
+    InventoryItem,
+    Product,
+    Review,
+    ReviewStatus,
+    SaleMode,
+)
 from app.modules.content.ai_io import CustomerQuote, DropFacts, DropItemFacts, ProductFacts, VoiceCard
 from app.modules.content.models import ContentInsight, VoiceProfile
 from app.modules.selection.models import NoteAuthor, TrialNote
@@ -89,7 +98,39 @@ async def product_facts_full(db: AsyncSession, p: Product) -> ProductFacts:
     if p.candidate_id:
         safety = await db.scalar(select(Assessment.safety).where(Assessment.candidate_id == p.candidate_id))
         pf.safety_warnings = customer_warnings(safety)
+    pf.stock_status, pf.availability = await availability(db, p)
     return pf
+
+
+async def availability(db: AsyncSession, p: Product) -> tuple[str | None, str | None]:
+    """Tình trạng hàng để bài mời đặt đúng (đọc bảng catalog, chỉ đọc): có sẵn N → đặt trước giao ~N ngày → theo đợt
+    đang mở → tạm hết. Số có sẵn = trong kho − đã giữ cho đơn đã trả (bài đăng không cần chính xác tới từng đơn chờ)."""
+    if p.sale_mode in (SaleMode.IN_STOCK, SaleMode.BOTH):
+        n = await db.scalar(
+            select(func.coalesce(func.sum(func.greatest(InventoryItem.on_hand - InventoryItem.reserved, 0)), 0)).where(
+                InventoryItem.product_id == p.id
+            )
+        )
+        if n:
+            return "in_stock", f"Có sẵn {int(n)} cái, đặt là gửi ngay"
+    if getattr(p, "preorder_enabled", False):  # cột của lát cắt website (đặt trước)
+        lead = getattr(p, "preorder_lead_days", None)
+        return "preorder", "Nhận đặt trước" + (f", giao khoảng {lead} ngày" if lead else "")
+    d = (
+        await db.execute(
+            select(Drop)
+            .join(DropItem, DropItem.drop_id == Drop.id)
+            .where(DropItem.product_id == p.id, Drop.status == DropStatus.OPEN)
+            .order_by(Drop.closes_at)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if d is not None:
+        close = f", nhận đặt tới {to_local(d.closes_at).strftime('%H:%M %d/%m')}" if d.closes_at else ""
+        return "drop", f"Bán theo đợt «{d.title}»{close}"
+    if p.sale_mode == SaleMode.DROP:
+        return "drop", "Bán theo đợt (chưa mở đợt)"
+    return "sold_out", "Tạm hết hàng"
 
 
 async def drop_facts(db: AsyncSession, d: Drop) -> DropFacts:

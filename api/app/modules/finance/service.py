@@ -651,11 +651,32 @@ def week_bounds(ws: date) -> tuple[datetime, datetime]:
     return start, start + timedelta(days=7)
 
 
+async def restock_hints(db: AsyncSession, margins: list[dict[str, Any]], limit: int = 3) -> list[dict[str, Any]]:
+    """Món giữ sẵn còn ≤ ngưỡng báo sắp hết (đọc bảng catalog, chỉ đọc) kèm số bán trong tuần — để AI gợi ý nhập bù."""
+    from app.modules.catalog.models import InventoryItem, Product
+
+    default = int(await control.get_setting(db, "orders.low_stock_default_threshold") or 3)
+    sold = {m["product_id"]: m["qty"] for m in margins if m.get("product_id")}
+    rows = (
+        await db.execute(
+            select(Product.id, Product.name, InventoryItem.on_hand - InventoryItem.reserved)
+            .join(InventoryItem, InventoryItem.product_id == Product.id)
+            .where(
+                InventoryItem.on_hand - InventoryItem.reserved
+                <= func.coalesce(InventoryItem.low_stock_threshold, default)
+            )
+        )
+    ).all()
+    hints = [{"name": n, "available": max(int(a), 0), "sold_this_week": sold.get(str(pid), 0)} for pid, n, a in rows]
+    hints.sort(key=lambda h: (-h["sold_this_week"], h["available"]))
+    return hints[:limit]
+
+
 async def compute_week(db: AsyncSession, ws: date) -> dict[str, Any]:
     """Số liệu một tuần (Thứ Hai → Chủ nhật, giờ VN). Bảng trống → toàn số 0, không lỗi."""
-    from app.modules.catalog.models import Product
+    from app.modules.catalog.models import InventoryItem, Product
     from app.modules.content.models import ContentDraft, PostMetric, ScheduledPost
-    from app.modules.orders.models import Order, OrderStatus
+    from app.modules.orders.models import FulfillmentSource, Order, OrderStatus
 
     we = ws + timedelta(days=6)
     start, end = week_bounds(ws)
@@ -679,10 +700,22 @@ async def compute_week(db: AsyncSession, ws: date) -> dict[str, Any]:
     missing_cost = 0
     names: dict[uuid.UUID, str] = {}
     pids = {it.product_id for o in orders for it in o.items if it.product_id}
+    stock_cost: dict[
+        tuple[Any, Any], int
+    ] = {}  # món giữ sẵn: giá vốn của tồn (nhập lô thật), hơn giá vốn chụp lúc đặt giá
     if pids:
         names = dict((await db.execute(select(Product.id, Product.name).where(Product.id.in_(pids)))).all())
+        rows = await db.execute(
+            select(InventoryItem.product_id, InventoryItem.variant_id, InventoryItem.unit_cost_vnd).where(
+                InventoryItem.product_id.in_(pids), InventoryItem.unit_cost_vnd.is_not(None)
+            )
+        )
+        stock_cost = {(pid, vid): c for pid, vid, c in rows.all()}
     for o in orders:
         for it in o.items:
+            unit_cost = it.unit_cost_vnd
+            if it.fulfillment_source == FulfillmentSource.STOCK:
+                unit_cost = stock_cost.get((it.product_id, it.variant_id), unit_cost)
             k = str(it.product_id or it.name)
             p = by_product.setdefault(
                 k,
@@ -693,12 +726,12 @@ async def compute_week(db: AsyncSession, ws: date) -> dict[str, Any]:
             p["orders"].add(o.id)
             p["qty"] += it.quantity
             p["revenue_vnd"] += it.line_total_vnd
-            if it.unit_cost_vnd is None:
+            if unit_cost is None:
                 p["cost_known"] = False
                 missing_cost += 1
             else:
-                p["cost_vnd"] += it.unit_cost_vnd * it.quantity
-                cogs += it.unit_cost_vnd * it.quantity
+                p["cost_vnd"] += unit_cost * it.quantity
+                cogs += unit_cost * it.quantity
     margins = []
     for p in by_product.values():
         rv = p["revenue_vnd"]
@@ -847,6 +880,7 @@ async def generate_report(db: AsyncSession, ws: date | None = None, *, user: Use
         top_posts=[{"title": p["title"], "channel": p["channel"], "orders": p["orders"]} for p in report.top_posts],
         previous_week_revenue_vnd=prev.revenue_vnd if prev else None,
         previous_week_order_count=prev.order_count if prev else None,
+        restock_hints=await restock_hints(db, report.product_margins),
     )  # fmt: skip
     try:
         res = await ai.run("finance.weekly_insights", inp, WeeklyInsightsOut, tier="fast")

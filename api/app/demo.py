@@ -647,6 +647,17 @@ class Story:
             await self.call("POST", f"{url}/adjust", json={"mode": "delta", "quantity": -1, "kind": "damaged",
                                                            "reason": "Một bộ gãy lò xo khi kiểm hàng"})  # fmt: skip
             await self.call("PATCH", url, json={"low_stock_threshold": 8})
+        # bán liên tục: chị bấm «Đặt thêm» ở tab Tồn → form điền sẵn (NCC theo đơn nhập trước, số lượng gợi ý)
+        # → đơn nhập bù chờ chị duyệt đặt hàng
+        sug = await self.call(
+            "GET", f"{OWNER}/supply/restock/suggestion", params={"product_id": self.ids["prod_p_kep"]}
+        )
+        await self.call("POST", f"{OWNER}/supply/purchase-orders", json={
+            "kind": "restock", "supplier_id": sug["supplier_id"], "currency": sug["currency"],
+            "notes": "Đặt thêm từ tab Tồn: kẹp phơi bán đều, giữ sẵn cho tháng tới",
+            "lines": [{"product_id": sug["product_id"], "description": sug["description"], "source_url": sug["source_url"],
+                       "quantity": sug["suggested_qty"], "unit_price_amount": sug["unit_price_amount"]}],
+        })  # fmt: skip
 
     async def src_of(self, key: str) -> str | None:
         from app.modules.content.models import ContentDraft, PostStatus, ScheduledPost

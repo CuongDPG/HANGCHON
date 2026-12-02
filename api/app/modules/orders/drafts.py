@@ -36,7 +36,30 @@ CONFIRM_ACTION = "orders.confirm_draft"
 MIN_CONFIDENCE = 0.5
 
 
+# Nguồn giao «đặt trước» do lát cắt website thêm (FulfillmentSource.PREORDER); chưa gộp thì coi như giữ sẵn.
+_PREORDER = getattr(FulfillmentSource, "PREORDER", FulfillmentSource.STOCK)
+
+
+def _preorder(p: Product) -> tuple[bool, int | None]:
+    """Cột đặt trước của sản phẩm (lát cắt website thêm `preorder_enabled`, `preorder_lead_days`); chưa có thì False."""
+    return bool(getattr(p, "preorder_enabled", False)), getattr(p, "preorder_lead_days", None)
+
+
+async def _stock_available(db: AsyncSession, p: Product) -> int:
+    """Còn bán được của món giữ sẵn (cộng các phân loại nếu tồn theo phân loại). Không có dòng tồn = 0."""
+    keys = [None] + [v.id for v in p.variants if v.is_active]
+    total, found = 0, False
+    for vid in keys:
+        inv = await refs.inventory_for(db, p.id, vid)
+        if inv is None:
+            continue
+        found = True
+        total += max(0, inv.on_hand - inv.reserved - await service.pending_stock_qty(db, p.id, vid))
+    return total if found else 0
+
+
 async def catalog_for_ai(db: AsyncSession, limit: int = 60) -> list[CatalogEntry]:
+    """Món đang bán cho AI rút đơn: đợt đang mở (kèm suất còn lại) + hàng giữ sẵn / đặt trước (kèm số còn bán được)."""
     now = now_utc()
     out: list[CatalogEntry] = []
     drops = list((await db.execute(select(Drop).where(Drop.status == DropStatus.OPEN))).scalars())
@@ -55,26 +78,26 @@ async def catalog_for_ai(db: AsyncSession, limit: int = 60) -> list[CatalogEntry
                         drop_id=str(d.id),
                         drop_code=d.code,
                         variants=[v.name for v in p.variants if v.is_active],
+                        available=max(0, di.slots_total - di.slots_reserved) if di.slots_total is not None else None,
                     )
                 )
     seen = {e.product_id for e in out}
-    stock = (
-        await db.execute(
-            select(Product).where(
-                Product.status == ProductStatus.PUBLISHED, Product.sale_mode.in_((SaleMode.IN_STOCK, SaleMode.BOTH))
+    stock = (await db.execute(select(Product).where(Product.status == ProductStatus.PUBLISHED))).scalars()
+    for p in stock:
+        pre, lead = _preorder(p)
+        if str(p.id) in seen or (p.sale_mode not in (SaleMode.IN_STOCK, SaleMode.BOTH) and not pre):
+            continue
+        out.append(
+            CatalogEntry(
+                product_id=str(p.id),
+                name=p.name,
+                price_vnd=p.price_vnd,
+                variants=[v.name for v in p.variants if v.is_active],
+                available=await _stock_available(db, p),
+                preorder=pre,
+                preorder_lead_days=lead if pre else None,
             )
         )
-    ).scalars()
-    for p in stock:
-        if str(p.id) not in seen:
-            out.append(
-                CatalogEntry(
-                    product_id=str(p.id),
-                    name=p.name,
-                    price_vnd=p.price_vnd,
-                    variants=[v.name for v in p.variants if v.is_active],
-                )
-            )
     return out[:limit]
 
 
@@ -152,10 +175,16 @@ async def on_message(db: AsyncSession, thread_id: uuid.UUID, message_id: uuid.UU
         if getattr(out, f):
             setattr(draft, f, getattr(out, f))
     by_id = {c.product_id: c for c in catalog}
-    if out.items:
+    unavailable = list(out.unavailable)
+    sold_out = {k for k, c in by_id.items() if c.available == 0 and not c.preorder and not c.drop_id}
+    for it in out.items:  # AI lỡ đưa món đã hết (không đặt trước được) vào đơn → bỏ ra, báo chị
+        if it.product_id in sold_out:
+            unavailable.append(by_id[it.product_id].name)
+    kept = [it for it in out.items if it.product_id not in sold_out]
+    if kept or out.items:
         draft.items.clear()
         await db.flush()
-        for i, it in enumerate(out.items):
+        for i, it in enumerate(kept):
             entry = by_id.get(it.product_id or "")
             di_id = None
             if entry and entry.drop_id:
@@ -171,7 +200,9 @@ async def on_message(db: AsyncSession, thread_id: uuid.UUID, message_id: uuid.UU
                     position=i,
                     product_id=uuid.UUID(entry.product_id) if entry else None,
                     drop_item_id=di_id,
-                    fulfillment_source=FulfillmentSource.DROP if di_id else FulfillmentSource.STOCK,
+                    fulfillment_source=FulfillmentSource.DROP
+                    if di_id
+                    else (_PREORDER if entry and entry.preorder and entry.available == 0 else FulfillmentSource.STOCK),
                     name=(entry.name if entry else it.name)[:300],
                     quantity=it.quantity,
                     unit_price_vnd=entry.price_vnd if entry else 0,
@@ -181,7 +212,7 @@ async def on_message(db: AsyncSession, thread_id: uuid.UUID, message_id: uuid.UU
         draft.drop_id = next(
             (
                 uuid.UUID(by_id[i.product_id].drop_id)
-                for i in out.items
+                for i in kept
                 if i.product_id in by_id and by_id[i.product_id].drop_id
             ),
             None,
@@ -193,6 +224,7 @@ async def on_message(db: AsyncSession, thread_id: uuid.UUID, message_id: uuid.UU
         "source_message_ids": [*draft.raw.get("source_message_ids", []), str(msg.id)],
         "ai_run_id": str(res.run_id),
         "ai_missing": out.missing,
+        "ai_unavailable": sorted(set(unavailable)),
         "confidence": out.confidence,
     }
     await db.flush()
@@ -236,7 +268,8 @@ def _draft_snapshot(o: Order) -> dict[str, Any]:
 
 
 def draft_missing(o: Order) -> list[str]:
-    return service.missing_info(o)
+    gone = [f"«{n}» đã hết, chưa nhận đặt trước — báo khách" for n in (o.raw or {}).get("ai_unavailable") or []]
+    return [*gone, *service.missing_info(o)]
 
 
 async def propose_confirm(

@@ -1,11 +1,12 @@
 "use client";
 
-import { History, Plus, SlidersHorizontal } from "lucide-react";
+import { History, PackagePlus, Plus, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   DateTime,
   EmptyState,
@@ -82,7 +83,7 @@ export function InventoryTab() {
         />
       ) : (
         <Card flush>
-          <div className="hidden grid-cols-[minmax(0,1fr)_5rem_5rem_5rem_6.5rem_8rem_7rem] gap-3 border-b border-line px-3 py-2 text-[12.5px] text-ink-2 md:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_5rem_5rem_5rem_6.5rem_8rem_13.5rem] gap-3 border-b border-line px-3 py-2 text-[12.5px] text-ink-2 md:grid">
             <span>Món</span>
             <span className="text-right">Trong kho</span>
             <span className="text-right">Đã giữ</span>
@@ -93,7 +94,7 @@ export function InventoryTab() {
           </div>
           <ul className="divide-y divide-line">
             {q.data.map((r) => (
-              <li key={r.inventory_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-3 md:grid-cols-[minmax(0,1fr)_5rem_5rem_5rem_6.5rem_8rem_7rem]">
+              <li key={r.inventory_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-3 md:grid-cols-[minmax(0,1fr)_5rem_5rem_5rem_6.5rem_8rem_13.5rem]">
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-semibold">{r.name}</span>
                   <span className="text-[12.5px] text-ink-2 md:hidden">
@@ -116,9 +117,19 @@ export function InventoryTab() {
                 <span className="hidden text-[14px] md:block">
                   {r.low_stock_threshold} cái <span className="text-ink-2">{r.threshold_is_default ? "· chung" : "· riêng"}</span>
                 </span>
-                <Button size="sm" variant="secondary" className="col-span-2 justify-self-start md:col-span-1 md:justify-self-end" icon={<SlidersHorizontal className="size-4" />} onClick={() => setEditing(r)}>
-                  Điều chỉnh
-                </Button>
+                <span className="col-span-2 flex gap-2 md:col-span-1 md:justify-self-end">
+                  <ButtonLink
+                    size="sm"
+                    variant={r.low ? "primary" : "secondary"}
+                    icon={<PackagePlus className="size-4" />}
+                    href={`/desk/nhap-hang/dat-them?product=${r.product_id}${r.variant_id ? `&variant=${r.variant_id}` : ""}`}
+                  >
+                    Đặt thêm
+                  </ButtonLink>
+                  <Button size="sm" variant="secondary" icon={<SlidersHorizontal className="size-4" />} onClick={() => setEditing(r)}>
+                    Điều chỉnh
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>

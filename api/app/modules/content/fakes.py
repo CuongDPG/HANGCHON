@@ -71,6 +71,20 @@ def _tags(p: ProductFacts | None, extra: list[str]) -> list[str]:
     return base + extra
 
 
+_CTA = {
+    "in_stock": "Hàng có sẵn, đặt là mình gửi ngay.",
+    "drop": "Món này bán theo đợt, nhắn mình giữ suất nhé.",
+    "sold_out": "Món đang tạm hết, bạn cần thì nhắn mình nhé.",
+}
+
+
+def _cta(p: ProductFacts) -> str:
+    """Lời mời đặt theo tình trạng hàng trong hồ sơ (không rõ thì mời nhắn chung chung)."""
+    if p.stock_status == "preorder":
+        return f"{p.availability or 'Nhận đặt trước'}, bạn nhắn mình để đặt nhé."
+    return _CTA.get(p.stock_status or "", "")
+
+
 def _facebook(p: ProductFacts, notes: list[str], instruction: str | None) -> ChannelDraftOut:
     reason = _first_sentence(p.reason_selected, "dùng hằng ngày thấy tiện thật")
     meh = _first_sentence(p.not_satisfied, "")
@@ -86,7 +100,8 @@ def _facebook(p: ProductFacts, notes: list[str], instruction: str | None) -> Cha
         lines += ["", f"Bạn {q.name} đã mua kể: “{q.text}”"]
     if meh:
         lines += ["", f"Điều mình chưa ưng: {_lower_first(meh)}. Bạn cân nhắc giúp mình nhé."]
-    lines += ["", f"Giá {vnd(p.price_vnd)}. Cần thì nhắn mình, hoặc xem chi tiết ở link bên dưới."]
+    cta = f" {_cta(p)}" if _cta(p) else ""
+    lines += ["", f"Giá {vnd(p.price_vnd)}.{cta} Cần thì nhắn mình, hoặc xem chi tiết ở link bên dưới."]
     return ChannelDraftOut(
         channel="facebook",
         title=f"{_trial_text(p).capitalize()} thử {_lower_first(p.name)}",
@@ -189,7 +204,8 @@ def _zalo(p: ProductFacts) -> ChannelDraftOut:
         f"Chào cả nhà, mình vừa lên kệ {p.name}, đã dùng {_trial_text(p)}. Vì sao mình chọn: "
         f"{_lower_first(_first_sentence(p.reason_selected, 'dùng thật thấy tiện'))}. "
         + (f"Chưa ưng: {_lower_first(_first_sentence(p.not_satisfied))}. " if p.not_satisfied else "")
-        + f"Giá {vnd(p.price_vnd)}. Ai cần thì nhắn mình giữ suất nhé."
+        + f"Giá {vnd(p.price_vnd)}. "
+        + (_cta(p) or "Ai cần thì nhắn mình nhé.")
     )
     return ChannelDraftOut(channel="zalo_oa", title="Tin cho khách quen", body=body, hashtags=[])
 

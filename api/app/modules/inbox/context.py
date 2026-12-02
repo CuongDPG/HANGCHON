@@ -88,6 +88,9 @@ async def _product_facts(db: AsyncSession, products: list[Product]) -> list[Prod
                 sale_mode=str(p.sale_mode),
                 in_stock=int(s) if s is not None else None,
                 drop=drop_by_product.get(p.id),
+                # cột đặt trước của lát cắt website (chưa gộp thì không có)
+                preorder=bool(getattr(p, "preorder_enabled", False)),
+                preorder_lead_days=getattr(p, "preorder_lead_days", None),
                 url=f"/san-pham/{p.slug}",
             )
         )

@@ -23,6 +23,11 @@ class CatalogEntry(BaseModel):
     drop_id: str | None = None
     drop_code: str | None = None
     variants: list[str] = Field(default_factory=list)
+    available: int | None = Field(
+        default=None, description="Số còn bán được ngay (suất trong đợt / hàng có sẵn); null = đợt không giới hạn suất"
+    )
+    preorder: bool = Field(default=False, description="Hết hàng vẫn nhận đặt trước được")
+    preorder_lead_days: int | None = Field(default=None, description="Đặt trước thì giao khoảng bao nhiêu ngày")
 
 
 class ExtractPurchaseIn(BaseModel):
@@ -54,6 +59,10 @@ class ExtractPurchaseOut(BaseModel):
     payment_method: Literal["bank_transfer", "cod"] | None = None
     missing: list[str] = Field(default_factory=list, description="Thông tin còn thiếu để chốt đơn, tiếng Việt ngắn")
     note: str | None = Field(default=None, description="Ghi chú khách dặn (giờ giao, gói quà…)")
+    unavailable: list[str] = Field(
+        default_factory=list,
+        description="Tên món khách muốn mua nhưng đã hết (available = 0) và không nhận đặt trước — không đưa vào items",
+    )
 
 
 ai.task(
@@ -67,6 +76,11 @@ ai.task(
         "mình», «ship cho em»). Hỏi giá, hỏi còn hàng, hỏi thông tin thì wants_to_buy=false.\n"
         "Món: chỉ gán product_id khi tên khách nói khớp rõ ràng với một món trong `catalog`; không chắc thì để null và "
         "ghi tên theo lời khách. Số lượng mặc định 1 nếu khách không nói.\n"
+        "Còn hàng: mỗi món trong `catalog` có `available` (số còn bán được ngay; null = đợt không giới hạn suất) và "
+        "`preorder` (hết vẫn nhận đặt trước, giao khoảng `preorder_lead_days` ngày). Món có available = 0 mà "
+        "preorder = false thì KHÔNG đưa vào `items`: ghi tên món vào `unavailable` để chị báo khách là đã hết. Khách "
+        "lấy nhiều hơn `available` của món không đặt trước được thì giữ số khách nói và ghi vào `missing` «chỉ còn N "
+        "<tên món>». Không tự hứa ngày có hàng lại.\n"
         "Người nhận, số điện thoại, địa chỉ, cách trả tiền: chỉ lấy đúng chữ khách đã viết (trong tin mới hoặc "
         "`history`, hoặc giữ từ `current_draft`). Không đoán, không bịa. Thiếu gì thì ghi vào `missing` bằng tiếng "
         "Việt ngắn (vd «số điện thoại», «địa chỉ giao», «tỉnh/thành»).\n"
@@ -103,7 +117,10 @@ def _fake_extract(inp: ExtractPurchaseIn) -> ExtractPurchaseOut:
             best, score = c, s
     qty_m = re.search(r"(\d{1,2})\s*(cai|chiec|bo|hop|binh|cuon|goi|set)\b", plain)
     qty = int(qty_m.group(1)) if qty_m else 1
-    if best and score >= 70:
+    unavailable: list[str] = []
+    if best and score >= 70 and best.available == 0 and not best.preorder:
+        unavailable.append(best.name)
+    elif best and score >= 70:
         items.append(ExtractedItem(product_id=best.product_id, name=best.name, quantity=qty))
     elif wants:
         items.append(ExtractedItem(product_id=None, name="món khách nhắc tới", quantity=qty))
@@ -125,8 +142,12 @@ def _fake_extract(inp: ExtractPurchaseIn) -> ExtractPurchaseOut:
         else draft.get("payment_method")
     )
     missing = []
-    if not items or any(i.product_id is None for i in items):
+    if unavailable:
+        missing.append(f"«{unavailable[0]}» đã hết, chưa nhận đặt trước — báo khách chọn món khác")
+    elif not items or any(i.product_id is None for i in items):
         missing.append("món cụ thể")
+    elif best and best.available is not None and not best.preorder and 0 < best.available < qty:
+        missing.append(f"chỉ còn {best.available} {best.name}")
     if not phone:
         missing.append("số điện thoại")
     if not address_line:
@@ -143,6 +164,7 @@ def _fake_extract(inp: ExtractPurchaseIn) -> ExtractPurchaseOut:
         province=province,
         payment_method=method,
         missing=missing if wants else [],
+        unavailable=unavailable if wants else [],
     )
 
 

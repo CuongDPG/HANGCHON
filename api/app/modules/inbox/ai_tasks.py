@@ -47,6 +47,8 @@ class ProductFact(BaseModel):
     drop: dict | None = Field(
         default=None, description="Đợt đang mở có món này: title, closes_at, expected_arrival, price_vnd, slots_left"
     )
+    preorder: bool = Field(default=False, description="Hết hàng sẵn vẫn nhận đặt trước")
+    preorder_lead_days: int | None = Field(default=None, description="Đặt trước thì giao khoảng bao nhiêu ngày")
     url: str | None = None
 
 
@@ -116,7 +118,10 @@ ai.task(
         "Trong mọi câu gửi khách (`reply` và câu trả lời trong `options`): người bán tự xưng «mình», gọi khách «bạn»; "
         "không bao giờ gọi người bán là «chị» (đó là cách gọi nội bộ) và không gọi khách là «chị»/«anh». "
         "Bình luận công khai thì không nhắc số điện thoại, địa chỉ hay thông tin đơn của khách — mời khách nhắn riêng.\n"
-        "3. Ghi `facts`: mỗi dữ kiện đã dùng (giá, số còn, ngày hàng về...) kèm nguồn.\n\n"
+        "3. Ghi `facts`: mỗi dữ kiện đã dùng (giá, số còn, ngày hàng về...) kèm nguồn.\n"
+        "Cửa hàng bán liên tục: món có sẵn (`in_stock` > 0) thì đặt là gửi; hết sẵn mà `preorder` thì nhận đặt trước, "
+        "giao khoảng `preorder_lead_days` ngày; món trong đợt đang mở (`drop`) thì đặt theo đợt. Không mặc định là "
+        "«chỉ bán theo đợt».\n\n"
         "Bắt buộc:\n"
         "- CHỈ dùng số liệu có trong dữ liệu. Không bịa giá, tồn kho, phí giao, ngày về, công dụng. Thiếu dữ liệu thì "
         "`enough_data=false`, `escalate=true`, `escalation_reason=low_confidence`.\n"
@@ -256,7 +261,8 @@ def _fake_draft(inp: DraftReplyIn) -> DraftReplyOut:
 
     def ok(reply: str, facts: list[str], conf: float = 0.92) -> DraftReplyOut:
         if public and intent not in ("small_talk",):
-            reply += f" {you.capitalize()} nhắn riêng cho mình để mình giữ suất nhé."
+            hold = "giữ suất" if p and p.drop and not (p.in_stock or 0) > 0 else "giữ hàng"
+            reply += f" {you.capitalize()} nhắn riêng cho mình để mình {hold} nhé."
         return DraftReplyOut(
             intent=intent, confidence=conf, enough_data=True, reply=reply, facts=facts,
             product_id=p.id if p else None, escalate=False, escalation_reason=None,
@@ -281,6 +287,12 @@ def _fake_draft(inp: DraftReplyIn) -> DraftReplyOut:
                 f"Dạ {p.name} mình bán theo đợt, {p.drop['title']} còn {left} suất ạ"
                 + (f", hàng về khoảng {arrival}." if arrival else "."),
                 [f"Đợt còn {left} suất"],
+            )
+        if p.preorder:
+            lead = f", giao khoảng {p.preorder_lead_days} ngày" if p.preorder_lead_days else ""
+            return ok(
+                f"Dạ {p.name} hiện hết hàng sẵn, mình nhận đặt trước{lead} ạ.",
+                ["Món nhận đặt trước" + (f" ({p.preorder_lead_days} ngày)" if p.preorder_lead_days else "")],
             )
         return low(f"{name} hỏi còn hàng {p.name} nhưng kho và đợt đều không có số.")
     if intent == "ask_shipping":

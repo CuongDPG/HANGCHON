@@ -18,7 +18,7 @@ from app.core.pagination import Page, Paginated, paginate
 from app.core.storage import get_storage, new_key
 from app.modules.selection.service import file_url
 from app.modules.sourcing.models import Candidate
-from app.modules.supply import service
+from app.modules.supply import restock, service
 from app.modules.supply.models import (
     CostSheet,
     DocumentKind,
@@ -57,6 +57,8 @@ from app.modules.supply.schemas import (
     PurchaseOrderView,
     ReceiveIn,
     ReplyIn,
+    RestockOption,
+    RestockSuggestion,
     SampleOrderIn,
     SupplierIn,
     SupplierMessageOut,
@@ -330,6 +332,7 @@ async def po_view(db: DbSession, po: PurchaseOrder) -> PurchaseOrderView:
             ],
             "document_kinds": sorted(kinds),
             "missing_documents": service.missing_docs(po, kinds),
+            "source_order_ids": (await restock.preorder_order_ids(db, [po.id])).get(po.id, []),
         }
     )
 
@@ -359,6 +362,18 @@ async def list_pos(
     result = await paginate(db, stmt, page)
     result.items = [await po_view(db, po) for po in result.items]
     return result  # type: ignore[return-value]
+
+
+@router.get("/restock/options", response_model=list[RestockOption], summary="Món chọn được khi soạn đơn nhập bù (g8)")
+async def restock_options(_: CurrentUser, db: DbSession) -> list[dict]:
+    return await restock.restock_options(db)
+
+
+@router.get("/restock/suggestion", response_model=RestockSuggestion, summary="Điền sẵn form «Đặt thêm» (g8)")
+async def restock_suggestion(
+    product_id: uuid.UUID, _: CurrentUser, db: DbSession, variant_id: uuid.UUID | None = None
+) -> dict:
+    return await restock.suggestion(db, product_id, variant_id)
 
 
 @router.post("/purchase-orders/sample", response_model=PurchaseOrderView, status_code=status.HTTP_201_CREATED)

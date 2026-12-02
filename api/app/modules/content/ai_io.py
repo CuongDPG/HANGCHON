@@ -45,6 +45,15 @@ class ProductFacts(BaseModel):
         description="«Ghi chú dùng thử» chị đã đưa lên website: trải nghiệm thật của mình, được trích nguyên văn, "
         "không bắt buộc",
     )
+    stock_status: Literal["in_stock", "preorder", "drop", "sold_out"] | None = Field(
+        default=None,
+        description="Tình trạng hàng lúc soạn: có sẵn / nhận đặt trước / bán theo đợt / tạm hết; null = không rõ",
+    )
+    availability: str | None = Field(
+        default=None,
+        description="Câu tình trạng hàng để mời đặt đúng (vd «Có sẵn 5 cái, đặt là gửi ngay», «Nhận đặt trước, giao "
+        "khoảng 10 ngày», «Bán theo đợt …»). Nguồn sự thật cho lời mời đặt.",
+    )
 
 
 class DropItemFacts(BaseModel):

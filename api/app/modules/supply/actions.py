@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import control
 from app.core.errors import NotFound
-from app.modules.supply import service
+from app.modules.supply import restock, service
 from app.modules.supply.models import (
     InboundShipment,
     InboundStatus,
@@ -54,6 +54,14 @@ control.register_action(
     description="AI dịch câu trả lời và ghi lại giá, số lượng tối thiểu, thời gian chuẩn bị hàng.",
 )
 
+control.register_action(
+    restock.ACTION_PREORDER,
+    "Soạn đơn nhập bù cho hàng khách đặt trước",
+    GROUP,
+    default="ask",
+    description="Khách trả tiền món đặt trước → AI cộng vào đơn nhập bù nháp theo nhà cung cấp. Chị duyệt là đơn được "
+    "duyệt luôn; để AI tự làm thì AI chỉ gom và đưa vào «Đặt mẫu, đặt lô» (đặt hàng luôn chờ chị).",
+)
 control.register_action(
     service.ACTION_RECALC,
     "Tính lại giá vốn khi tỷ giá, cước đổi",
@@ -128,6 +136,25 @@ async def _order_returned(ctx: control.ReturnContext) -> None:
     po = await ctx.db.get(PurchaseOrder, uuid.UUID(ctx.item.payload["purchase_order_id"]))
     if po is not None and po.status == POStatus.PENDING_APPROVAL:
         po.status = POStatus.DRAFT
+        po.notes = (po.notes + "\n" if po.notes else "") + f"Chị trả lại: {ctx.note}"
+
+
+@control.handler(restock.ACTION_PREORDER)
+async def _preorder_restock(ctx: control.ActionContext) -> control.HandlerResult:
+    po = await restock.apply_preorder(ctx.db, ctx.payload, ctx.mode)
+    done = po.status == POStatus.APPROVED
+    return control.HandlerResult(
+        result={"purchase_order_id": str(po.id), "status": po.status.value},
+        summary=f"Đơn nhập bù {po.code} " + ("đã duyệt, chờ gửi" if done else "đã gom, chờ chị duyệt đặt hàng"),
+        ref_type="purchase_orders",
+        ref_id=po.id,
+    )
+
+
+@control.on_returned(restock.ACTION_PREORDER)
+async def _preorder_returned(ctx: control.ReturnContext) -> None:
+    po = await ctx.db.get(PurchaseOrder, uuid.UUID(ctx.item.payload["purchase_order_id"]))
+    if po is not None and po.status == POStatus.DRAFT:
         po.notes = (po.notes + "\n" if po.notes else "") + f"Chị trả lại: {ctx.note}"
 
 
