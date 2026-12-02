@@ -173,7 +173,12 @@ async def quote(body: QuoteIn, request: Request, db: DbSession) -> QuoteOut:
         days = max(r.lead_days or 0 for r in pre)
         hints.append(f"Hàng đặt trước giao trong khoảng {days} ngày kể từ khi bạn chuyển khoản.")
     if len(groups) > 1:
-        hints.append(f"Mình tách thành {len(groups)} đơn để món có sẵn không phải chờ; mỗi đơn chuyển khoản riêng.")
+        pay_once = (
+            "bạn chỉ chuyển khoản một lần cho cả giỏ"
+            if method == PaymentMethod.BANK_TRANSFER
+            else "bạn trả tiền khi nhận từng đơn"
+        )
+        hints.append(f"Mình tách thành {len(groups)} đơn để món có sẵn không phải chờ; {pay_once}.")
     ref_vnd, ref_note = await referrals.quote_hint(db, body.referral_code)
     return QuoteOut(
         lines=[service.quote_line(r) for r in resolved], subtotal_vnd=subtotal, shipping_fee_vnd=fee,
@@ -197,18 +202,21 @@ async def checkout(body: CheckoutIn, request: Request, db: DbSession) -> PublicO
     await ratelimit.limit(f"orders:checkout:{ratelimit.client_ip(request)}", 20, 600)
     groups = service.split_groups(body.items)
     split = {"split_group": uuid.uuid4().hex} if len(groups) > 1 else {}
-    first: service.FinalizeResult | None = None
+    method = PaymentMethod(body.payment_method)
+    pay_once = bool(split) and method == PaymentMethod.BANK_TRANSFER  # giỏ tách, chuyển khoản một lần cho cả giỏ
+    made: list[service.FinalizeResult] = []
     for n, (kind, idxs) in enumerate(groups):  # giỏ lẫn nguồn giao → mỗi nguồn một đơn, cùng một giao dịch
-        res = await service.create_order(
+        made.append(await service.create_order(
             db, lines=[body.items[i] for i in idxs], name=body.name, phone=body.phone, address=_address(body),
-            payment_method=PaymentMethod(body.payment_method), channel=Channel.WEB, customer_note=body.note,
+            payment_method=method, channel=Channel.WEB, customer_note=body.note,
             client_ref=(f"{body.client_ref}:{kind}" if split else body.client_ref) if body.client_ref else None,
             actor=Actor.CUSTOMER, raw={**(_attribution(body.src) or {}), **split},
             referral_code=(body.referral_code or "").strip().upper() or None if n == 0 else None,
-        )  # fmt: skip
-        first = first or res
-    assert first is not None
-    res = first
+            notify_customer=not pay_once,
+        ))  # fmt: skip
+    res = made[0]
+    if pay_once and all(r.created for r in made):
+        await payments.group_placed(db, [r.order for r in made])
     if res.created and body.marketing_opt_in and res.order.customer_id:
         from app.modules.orders.models import Customer
 
@@ -260,9 +268,9 @@ async def get_public(code: str, db: DbSession, t: str = Query(min_length=8, max_
 
 @store.get("/{code}/qr.svg")
 async def qr_svg(code: str, db: DbSession, t: str = Query(min_length=8, max_length=64)) -> Response:
-    """Mã VietQR (SVG) cho số tiền còn phải chuyển."""
+    """Mã VietQR (SVG) cho số tiền còn phải chuyển (giỏ tách nhiều đơn: tổng cả giỏ)."""
     order = await _public_order(db, code, t)
-    info = await public.payment_info(order)
+    info = await public.payment_info(db, order)
     if not info or not info.qr_payload:
         raise NotFound("Đơn này không cần chuyển khoản nữa.")
     img = qrcode.make(info.qr_payload, image_factory=qrcode.image.svg.SvgPathImage, border=2)

@@ -244,10 +244,11 @@ async def test_mixed_cart_splits_into_orders(client: httpx.AsyncClient) -> None:
     assert again["code"] == o["code"]
     async with SessionLocal() as s:
         assert await s.scalar(select(func.count(Order.id)).where(Order.recipient_phone == PHONE)) == 2
+    # một lần chuyển khoản cho cả giỏ (xem test_group_payment.py)
     stock_paid = await pay(client, o)
     assert stock_paid["status"] == "ready_to_ship"  # món có sẵn không chờ đợt
     drop_order = await view(client, kinds["drop"])
-    assert drop_order["status"] == "pending_payment" and drop_order["drop"]["code"] == d.code
+    assert drop_order["status"] == "awaiting_stock" and drop_order["drop"]["code"] == d.code
 
 
 # ---- «Báo mình khi có hàng» --------------------------------------------------------------------------------------

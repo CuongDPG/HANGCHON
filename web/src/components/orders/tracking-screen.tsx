@@ -77,13 +77,17 @@ export function TrackingScreen() {
 
 function OrderView({ order, token }: { order: PublicOrder; token: string }) {
   const [sheet, setSheet] = useState<null | "ask" | "address" | "return">(null);
-  const waitingTransfer = order.payment_method === "bank_transfer" && order.payment && order.payment.amount_due_vnd > 0 && order.status === "pending_payment";
+  // giỏ tách nhiều đơn: đơn nào của giỏ cũng hiện hộp chuyển khoản chung khi giỏ còn đơn chờ tiền
+  const groupDue = (order.payment?.group_codes?.length ?? 0) > 0;
+  const waitingTransfer = order.payment_method === "bank_transfer" && order.payment && order.payment.amount_due_vnd > 0 && (order.status === "pending_payment" || groupDue);
   const address = [order.address_line, order.ward, order.district, order.province].filter(Boolean).join(", ");
   return (
     <div className="flex flex-col gap-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-8">
       <div className="flex flex-col gap-5">
         <PageHeader eyebrow={order.status_label} title={`Đơn ${order.code}`} backHref="/cua-toi?tab=don" description={order.headline} />
-        {waitingTransfer && order.payment ? <PaymentBox payment={order.payment} deposit={order.deposit_required_vnd > 0 && order.paid_vnd < order.deposit_required_vnd} /> : null}
+        {waitingTransfer && order.payment ? (
+          <PaymentBox payment={order.payment} orderCode={order.code} deposit={!groupDue && order.deposit_required_vnd > 0 && order.paid_vnd < order.deposit_required_vnd} />
+        ) : null}
         <SplitOrders order={order} />
         <Card>
           <Timeline
@@ -299,31 +303,40 @@ function ReturnSheet({ open, onClose, order, token }: { open: boolean; onClose: 
   );
 }
 
-/** Giỏ lẫn cách giao được tách: các đơn đặt cùng lần (mỗi đơn chuyển khoản riêng). */
+/** Giỏ lẫn cách giao được tách: các đơn đặt cùng lần. Chuyển khoản thì trả một lần cho cả giỏ (hộp chuyển khoản ở trên). */
 function SplitOrders({ order }: { order: PublicOrder }) {
-  const others = order.split_orders?.filter((o) => o.code !== order.code) ?? [];
-  if (!others.length) return null;
+  const all = order.split_orders ?? [];
+  if (all.length < 2) return null;
+  const waiting = new Set(order.payment?.group_codes ?? []);
+  const row = (o: (typeof all)[number]) => (
+    <>
+      <span className="min-w-0">
+        <span className="font-semibold tabular-nums">{o.code}</span> · {o.label}
+        {o.code === order.code ? <span className="text-ink-2"> · đơn đang xem</span> : null}
+      </span>
+      <span className="shrink-0 text-right">
+        <Money value={o.total_vnd} />
+        {waiting.has(o.code) ? <span className="block text-[13px] font-medium text-accent">Chờ chuyển khoản</span> : null}
+      </span>
+    </>
+  );
   return (
     <Card className="flex flex-col gap-2">
       <h2 className="font-sans text-[15px] font-semibold">Đặt cùng lần</h2>
-      <p className="text-[14px] text-ink-2">Mỗi cách giao là một đơn riêng, để món có sẵn gửi ngay không phải chờ.</p>
+      <p className="text-[14px] text-ink-2">
+        Mỗi cách giao là một đơn riêng, để món có sẵn gửi ngay không phải chờ.
+        {waiting.size > 1 ? " Bạn chuyển khoản một lần cho cả giỏ theo hộp ở trên." : ""}
+      </p>
       <ul className="flex flex-col divide-y divide-line">
-        {others.map((o) => (
+        {all.map((o) => (
           <li key={o.code}>
-            <Link href={`/don/${encodeURIComponent(o.code)}?t=${encodeURIComponent(o.token)}`} className="flex items-center justify-between gap-3 py-2 text-[14px]">
-              <span className="min-w-0">
-                <span className="font-semibold tabular-nums">{o.code}</span> · {o.label}
-              </span>
-              <span className="shrink-0 text-right">
-                {o.amount_due_vnd > 0 ? (
-                  <span className="font-medium text-accent">
-                    Chuyển <Money value={o.amount_due_vnd} />
-                  </span>
-                ) : (
-                  <Money value={o.total_vnd} />
-                )}
-              </span>
-            </Link>
+            {o.code === order.code ? (
+              <div className="flex items-center justify-between gap-3 py-2 text-[14px]">{row(o)}</div>
+            ) : (
+              <Link href={`/don/${encodeURIComponent(o.code)}?t=${encodeURIComponent(o.token)}`} className="flex items-center justify-between gap-3 py-2 text-[14px]">
+                {row(o)}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

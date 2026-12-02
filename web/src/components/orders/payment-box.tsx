@@ -25,14 +25,24 @@ function Row({ label, value, copyText }: { label: string; value: React.ReactNode
   );
 }
 
-/** Khối chuyển khoản VietQR: mã QR có sẵn số tiền + nội dung (mã đơn); trang tự cập nhật khi tiền về. */
-export function PaymentBox({ payment, deposit }: { payment: PaymentInfo; deposit: boolean }) {
+/** Khối chuyển khoản VietQR: mã QR có sẵn số tiền + nội dung (mã đơn); trang tự cập nhật khi tiền về.
+ * Giỏ tách nhiều đơn: một lần chuyển cho cả giỏ (`payment.group_codes`). */
+export function PaymentBox({ payment, deposit, orderCode }: { payment: PaymentInfo; deposit: boolean; orderCode?: string }) {
+  const group = payment.group_codes ?? [];
+  const forCart = group.length > 1;
+  const forOther = group.length === 1 && group[0] !== orderCode;
   return (
     <Card tone="accent" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-sans text-[16px] font-semibold">{deposit ? "Chuyển khoản đặt cọc" : "Chuyển khoản bằng mã QR"}</h2>
+        <h2 className="font-sans text-[16px] font-semibold">{forCart ? "Chuyển khoản một lần cho cả giỏ" : deposit ? "Chuyển khoản đặt cọc" : "Chuyển khoản bằng mã QR"}</h2>
         <Badge tone="warning">Chờ tiền về</Badge>
       </div>
+      {forCart || forOther ? (
+        <p className="text-[14px] text-ink-2">
+          {forCart ? `Một lần chuyển này trả cho cả ${group.length} đơn: ` : "Phần còn lại của giỏ, cho đơn "}
+          <b className="text-ink tabular-nums">{group.join(", ")}</b>.{forCart ? " Bạn không cần chuyển riêng từng đơn." : ""}
+        </p>
+      ) : null}
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
         {payment.qr_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- ảnh SVG do API dựng

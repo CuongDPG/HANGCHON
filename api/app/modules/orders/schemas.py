@@ -395,6 +395,9 @@ class PaymentInfo(BaseModel):
     qr_url: str | None
     qr_payload: str | None
     due_at: datetime | None
+    group_codes: list[str] = Field(
+        default_factory=list, description="Giỏ tách nhiều đơn: các đơn lần chuyển này trả chung (rỗng = chỉ đơn này)"
+    )
 
 
 class TimelineStep(BaseModel):

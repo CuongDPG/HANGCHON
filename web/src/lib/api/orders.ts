@@ -102,6 +102,8 @@ export type PaymentInfo = {
   qr_url: string | null;
   qr_payload: string | null;
   due_at: string | null;
+  /** Giỏ tách nhiều đơn: các đơn lần chuyển này trả chung (rỗng = chỉ đơn này). */
+  group_codes: string[];
 };
 
 export type TimelineStep = { key: string; title: string; status: "done" | "current" | "todo"; at: string | null; meta: string | null };
