@@ -122,15 +122,20 @@ export function CommerceForm({ p }: { p: DeskProduct }) {
             {p.preorder_waiting ? ` · ${p.preorder_waiting} cái khách đặt trước đang chờ` : ""}
           </p>
         </div>
-        {draft.sale_mode !== "drop" ? (
-          <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
             <Switch
               label="Cho đặt trước khi hết hàng"
-              description="Khách trả trước, hàng về giao cho đơn cũ nhất trước."
-              checked={draft.preorder_enabled}
-              onChange={(v) => set("preorder_enabled", v)}
+              description={
+                draft.sale_mode === "drop"
+                  ? "Bật thì món chuyển sang «Cả hai»: chưa có hàng khách vẫn đặt được, trả trước, hàng về giao đơn cũ nhất trước."
+                  : "Chưa nhập hoặc hết hàng khách vẫn đặt được. Khách trả trước, hàng về giao cho đơn cũ nhất trước."
+              }
+              checked={draft.preorder_enabled && draft.sale_mode !== "drop"}
+              onChange={(v) =>
+                setDraft({ ...draft, preorder_enabled: v, sale_mode: v && draft.sale_mode === "drop" ? "both" : draft.sale_mode })
+              }
             />
-            {draft.preorder_enabled ? (
+            {draft.preorder_enabled && draft.sale_mode !== "drop" ? (
               <Input
                 label="Giao trong khoảng (ngày)"
                 inputMode="numeric"
@@ -143,7 +148,6 @@ export function CommerceForm({ p }: { p: DeskProduct }) {
               />
             ) : null}
           </div>
-        ) : null}
         <div className="grid grid-cols-2 gap-3">
           <InlineSelect
             label="Nhóm hàng"
