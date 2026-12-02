@@ -178,7 +178,7 @@ async function ProductBody({ params }: { params: PageProps<"/san-pham/[slug]">["
 
       <div className="grid gap-6 md:grid-cols-2 md:gap-10">
         {p.description ? (
-          <section aria-labelledby="mo-ta" className={`flex flex-col gap-2 ${p.specs.length ? "" : "max-w-3xl md:col-span-2"}`}>
+          <section aria-labelledby="mo-ta" className={`flex flex-col gap-2 ${p.specs.length ? "" : "md:col-span-2"}`}>
             <SectionLabel>
               <span id="mo-ta">Mô tả</span>
             </SectionLabel>
