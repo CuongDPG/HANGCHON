@@ -199,6 +199,9 @@ async def _open_now(db: AsyncSession, drop: Drop) -> Drop:
     drop.announced_at = now_utc()
     await db.flush()
     await events.emit("drop.opened", {"drop_id": str(drop.id)}, db=db)
+    from app.modules.catalog import restock
+
+    await restock.check(db, {i.product_id for i in drop.items})  # khách chờ «Báo mình khi có hàng»
     pending = (
         await db.execute(
             select(func.count()).where(DropReminder.drop_id == drop.id, DropReminder.notified_at.is_(None))

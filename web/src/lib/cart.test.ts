@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cartCount, cartKey, cartSubtotal, groupByDrop, mergeItem, parseCart, withQuantity, type CartItemInput } from "./cart";
+import { cartCount, cartKey, cartSubtotal, groupBySource, mergeItem, parseCart, withQuantity, type CartItemInput } from "./cart";
 
 const binh: CartItemInput = { productId: "p1", slug: "binh", name: "Bình giữ nhiệt", priceVnd: 385000, dropId: "d12", dropLabel: "Đợt 12" };
 const khan: CartItemInput = { productId: "p2", slug: "khan", name: "Khăn lau", priceVnd: 89000 };
@@ -22,10 +22,11 @@ describe("giỏ hàng", () => {
     expect(withQuantity(items, items[0].key, 0)).toEqual([]);
   });
 
-  it("tính tạm tính và nhóm theo đợt", () => {
-    const items = mergeItem(mergeItem([], binh, 2), khan, 1);
-    expect(cartSubtotal(items)).toBe(2 * 385000 + 89000);
-    expect(groupByDrop(items).map((g) => g.label)).toEqual(["Đợt 12", "Hàng có sẵn"]);
+  it("tính tạm tính và nhóm theo cách giao: có sẵn → đợt → đặt trước", () => {
+    const items = mergeItem(mergeItem(mergeItem([], binh, 2), khan, 1), { ...khan, productId: "p3", preorder: true, preorderDays: 14 }, 1);
+    expect(cartSubtotal(items)).toBe(2 * 385000 + 2 * 89000);
+    expect(groupBySource(items).map((g) => g.label)).toEqual(["Hàng có sẵn", "Đợt 12", "Đặt trước"]);
+    expect(items[2].key).toBe("p3:pre:");
   });
 
   it("đọc dữ liệu cũ/hỏng an toàn", () => {

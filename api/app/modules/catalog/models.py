@@ -135,6 +135,10 @@ class Product(UUIDPk, Timestamps, Base):
     status: Mapped[ProductStatus] = mapped_column(enum_col(ProductStatus), default=ProductStatus.DRAFT)
     published_at: Mapped[datetime | None]
     sale_mode: Mapped[SaleMode] = mapped_column(enum_col(SaleMode), default=SaleMode.DROP)
+    preorder_enabled: Mapped[bool] = flag(comment="Món giữ sẵn hết hàng, không có đợt mở → khách vẫn đặt trước được")
+    preorder_lead_days: Mapped[int | None] = mapped_column(
+        Integer, comment="Đặt trước: giao trong khoảng N ngày (null = cài đặt orders.preorder_default_lead_days)"
+    )
     price_vnd: Mapped[int] = money()
     compare_at_price_vnd: Mapped[int | None] = money_opt()
     landed_cost_vnd: Mapped[int | None] = money_opt(comment="Ảnh chụp giá vốn lúc đặt giá (biên lợi nhuận i5)")
@@ -275,6 +279,19 @@ class DropReminder(UUIDPk, CreatedAt, Base):
     __table_args__ = (UniqueConstraint("drop_id", "contact_key", name="uq_drop_reminders_contact"),)
 
     drop_id: Mapped[uuid.UUID] = fk("drops", ondelete="CASCADE", nullable=False)
+    contact: Mapped[str] = mapped_column(String(200), comment="SĐT hoặc Zalo khách để lại")
+    contact_key: Mapped[str] = mapped_column(String(64), comment="Băm liên hệ đã chuẩn hoá (chống trùng)")
+    channel: Mapped[str] = mapped_column(String(20), default="zalo", server_default="zalo")
+    notified_at: Mapped[datetime | None]
+
+
+class RestockReminder(UUIDPk, CreatedAt, Base):
+    """«Báo mình khi có hàng» ở trang sản phẩm: món hết hàng có lại (tồn > 0 hoặc mở đợt có món) thì báo một lần."""
+
+    __tablename__ = "restock_reminders"
+    __table_args__ = (UniqueConstraint("product_id", "contact_key", name="uq_restock_reminders_contact"),)
+
+    product_id: Mapped[uuid.UUID] = fk("products", ondelete="CASCADE", nullable=False)
     contact: Mapped[str] = mapped_column(String(200), comment="SĐT hoặc Zalo khách để lại")
     contact_key: Mapped[str] = mapped_column(String(64), comment="Băm liên hệ đã chuẩn hoá (chống trùng)")
     channel: Mapped[str] = mapped_column(String(20), default="zalo", server_default="zalo")

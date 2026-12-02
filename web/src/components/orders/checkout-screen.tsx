@@ -61,7 +61,11 @@ export function CheckoutScreen() {
   const watched = useWatch({ control });
   const address = useDebounced({ address_line: watched.address_line || null, province: watched.province || null, ward: watched.ward || null, district: watched.district || null }, 500);
   const method = (watched.payment_method ?? "bank_transfer") as "bank_transfer" | "cod";
-  const lines = useMemo(() => items.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, drop_id: i.dropId ?? null, quantity: i.quantity })), [items]);
+  const lines = useMemo(
+    () => items.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, drop_id: i.dropId ?? null, preorder: !!i.preorder, quantity: i.quantity })),
+    [items],
+  );
+  const hasPreorder = items.some((i) => i.preorder);
   const referralCode = isClient ? attributionFields().referral_code : undefined;
   const quote = useQuote({ items: lines, payment_method: method, ...address, ...(referralCode ? { referral_code: referralCode } : {}) });
   const q = quote.data;
@@ -75,6 +79,8 @@ export function CheckoutScreen() {
         province: v.province, note: v.note || null, payment_method: v.payment_method, client_ref: clientRef,
         ...attributionFields(),
       });
+      // giỏ lẫn cách giao được tách thành nhiều đơn: nhớ cả các đơn đi cùng để mở lại ở «Của tôi»
+      for (const o of [...order.split_orders].reverse()) rememberOrder({ code: o.code, token: o.token, placedAt: order.placed_at });
       rememberOrder({ code: order.code, token: order.token, placedAt: order.placed_at });
       clearCart(items.map((i) => i.key));
       router.push(`/don/${encodeURIComponent(order.code)}?t=${encodeURIComponent(order.token)}`);
@@ -90,7 +96,7 @@ export function CheckoutScreen() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Đặt hàng" backHref="/cua-toi" />
-        <EmptyState icon={<ShoppingBag />} title="Chưa có món nào để đặt" description="Bạn chọn món trên kệ hoặc trong đợt mua chung đang mở nhé." action={<ButtonLink href="/">Xem kệ hàng</ButtonLink>} />
+        <EmptyState icon={<ShoppingBag />} title="Chưa có món nào để đặt" description="Bạn chọn món trên kệ nhé: có sẵn thì mình gửi ngay." action={<ButtonLink href="/">Xem kệ hàng</ButtonLink>} />
       </div>
     );
   }
@@ -110,7 +116,8 @@ export function CheckoutScreen() {
                 <p className="text-[15px] leading-snug font-semibold">{i.name}</p>
                 <p className="text-[13px] text-ink-2">
                   <Money value={lineByIdx(idx)?.unit_price_vnd ?? i.priceVnd} />
-                  {i.dropLabel ? ` · ${i.dropLabel}` : ""}
+                  {i.variantName ? ` · ${i.variantName}` : ""}
+                  {i.dropLabel ? ` · ${i.dropLabel}` : i.preorder ? ` · Đặt trước, giao ~${lineByIdx(idx)?.preorder_lead_days ?? i.preorderDays ?? ""} ngày` : ""}
                 </p>
                 {lineByIdx(idx)?.problem ? <p className="text-[13px] text-seal">{lineByIdx(idx)?.problem}</p> : null}
               </div>
@@ -147,7 +154,11 @@ export function CheckoutScreen() {
             onChange={(v) => setValue("payment_method", v)}
             options={[
               { value: "bank_transfer", label: "Chuyển khoản bằng mã QR, tự xác nhận", description: q?.deposit_required_vnd ? `Đợt này đặt cọc ${new Intl.NumberFormat("vi-VN").format(q.deposit_required_vnd)}đ, phần còn lại trả khi nhận.` : "Có mã QR và nội dung chuyển khoản ngay sau khi đặt." },
-              { value: "cod", label: "Trả tiền khi nhận hàng", description: "Bạn trả cho người giao hàng." },
+              {
+                value: "cod",
+                label: "Trả tiền khi nhận hàng",
+                description: hasPreorder ? "Hàng đặt trước cần chuyển khoản trước." : "Bạn trả cho người giao hàng.",
+              },
             ]}
           />
         </Card>
@@ -185,7 +196,7 @@ export function CheckoutScreen() {
         ) : null}
         {quote.isError ? <p className="text-[14px] text-seal">{quote.error.message}</p> : null}
         <Button type="submit" block size="lg" loading={submitting} disabled={!q?.ok}>
-          Đặt hàng
+          {q && q.split_count > 1 ? `Đặt ${q.split_count} đơn` : "Đặt hàng"}
         </Button>
       </div>
     </form>

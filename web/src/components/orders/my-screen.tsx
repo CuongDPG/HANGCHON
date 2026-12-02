@@ -17,6 +17,7 @@ import {
   type OrderStatus,
 } from "@/lib/api/orders";
 import { getRecentOrders, useCartCount, useIsClient } from "@/lib/cart";
+import { formatDayMonth } from "@/lib/format";
 import { CartScreen } from "./cart-screen";
 import { OrderLookupForm, RecentOrdersList } from "./lookup-screen";
 
@@ -219,6 +220,7 @@ function OrderRow({ o }: { o: MyOrder }) {
             <Badge tone={STATUS_TONE[o.status] ?? "accent"}>{o.status_label}</Badge>
           </span>
           <span className="text-[14px] [text-wrap:pretty] text-ink-2">{o.items_summary}</span>
+          {o.preorder_eta ? <span className="text-[13px] font-medium text-review">Đặt trước · dự kiến giao khoảng {formatDayMonth(o.preorder_eta)}</span> : null}
           <span className="flex items-center justify-between gap-2 text-[13px] text-ink-2">
             <DateTime value={o.placed_at} format="date" />
             <Money value={o.total_vnd} className="text-[15px] font-semibold text-ink" />

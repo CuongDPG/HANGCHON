@@ -82,6 +82,14 @@ async def on_order_paid(db: AsyncSession, payload: dict[str, Any]) -> None:
         await inventory.sync_order(db, oid, close_sold_out=True)
 
 
+@events.on("order.preorder_allocated")
+async def on_preorder_allocated(db: AsyncSession, payload: dict[str, Any]) -> None:
+    """Bán liên tục: orders vừa dành hàng cho dòng đặt trước (dòng thành món giữ sẵn) → tính lại phần tồn đang giữ."""
+    oid = _id(payload, "order_id")
+    if oid is not None:
+        await inventory.sync_order(db, oid)
+
+
 @events.on("order.cancelled")
 @events.on("order.refunded")
 @events.on("order.unpaid")

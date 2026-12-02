@@ -1,4 +1,4 @@
-import { HandHelping, Hourglass, Search, SearchX, Stamp } from "lucide-react";
+import { HandHelping, MessageCircleQuestion, PackageCheck, Search, SearchX, Stamp } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { ChipRow } from "@/components/ui/chip";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
@@ -8,19 +8,21 @@ import { errorMessage } from "@/lib/api/client";
 import { ChipLink } from "./chip-link";
 import { ProductCard } from "./product-card";
 
-function hrefFor(nhom: string | null, q: string | null) {
+function hrefFor(nhom: string | null, q: string | null, coSan = false) {
   const sp = new URLSearchParams();
   if (nhom) sp.set("nhom", nhom);
   if (q) sp.set("q", q);
+  if (coSan) sp.set("co_san", "1");
   const s = sp.toString();
   return s ? `/?${s}` : "/";
 }
 
 /** Ô tìm hiểu câu nói thường ngày (không dấu cũng được). Gửi bằng GET để chạy cả khi chưa tải JavaScript. */
-export function ShelfSearch({ q, nhom }: { q?: string | null; nhom?: string | null }) {
+export function ShelfSearch({ q, nhom, coSan }: { q?: string | null; nhom?: string | null; coSan?: boolean }) {
   return (
     <form action="/" method="get" role="search" className="flex gap-2">
       {nhom ? <input type="hidden" name="nhom" value={nhom} /> : null}
+      {coSan ? <input type="hidden" name="co_san" value="1" /> : null}
       <Input
         name="q"
         type="search"
@@ -59,14 +61,14 @@ export function ShelfSkeleton() {
   );
 }
 
-export async function ShelfResults({ q, nhom }: { q: string | null; nhom: string | null }) {
+export async function ShelfResults({ q, nhom, coSan = false }: { q: string | null; nhom: string | null; coSan?: boolean }) {
   let shelf: Shelf;
   try {
-    shelf = await catalogApi.shelf({ q, nhom });
+    shelf = await catalogApi.shelf({ q, nhom, co_san: coSan });
   } catch (err) {
     return (
       <div className="flex flex-col gap-4">
-        <ShelfSearch q={q} nhom={nhom} />
+        <ShelfSearch q={q} nhom={nhom} coSan={coSan} />
         <EmptyState tone="error" title="Chưa tải được kệ hàng" description={errorMessage(err)} />
       </div>
     );
@@ -76,14 +78,14 @@ export async function ShelfResults({ q, nhom }: { q: string | null; nhom: string
       <EmptyState
         icon={<Stamp />}
         title="Kệ hàng đang được xếp"
-        description="Những món đầu tiên còn đang trong thời gian dùng thử. Bạn đang cần món gì, cứ nhờ mình tìm giúp."
+        description="Những món đầu tiên mình còn đang dùng thử. Bạn đang cần món gì, cứ nhờ mình tìm giúp hoặc hỏi mình."
         action={
           <>
             <ButtonLink href="/nho-tim" icon={<HandHelping className="size-4" />}>
               Nhờ tìm
             </ButtonLink>
-            <ButtonLink href="/dot" variant="secondary" icon={<Hourglass className="size-4" />}>
-              Xem mua chung
+            <ButtonLink href="/hoi" variant="secondary" icon={<MessageCircleQuestion className="size-4" />}>
+              Hỏi mình
             </ButtonLink>
           </>
         }
@@ -92,14 +94,17 @@ export async function ShelfResults({ q, nhom }: { q: string | null; nhom: string
   }
   return (
     <div className="flex flex-col gap-4">
-      <ShelfSearch q={q} nhom={nhom} />
+      <ShelfSearch q={q} nhom={nhom} coSan={coSan} />
       <nav aria-label="Lọc theo nhu cầu">
         <ChipRow>
-          <ChipLink href={hrefFor(null, q)} selected={!nhom} count={shelf.total}>
+          <ChipLink href={hrefFor(null, q)} selected={!nhom && !coSan} count={shelf.total}>
             Tất cả
           </ChipLink>
+          <ChipLink href={hrefFor(nhom, q, !coSan)} selected={coSan} count={shelf.in_stock_count}>
+            Có sẵn
+          </ChipLink>
           {shelf.chips.map((c) => (
-            <ChipLink key={c.slug} href={hrefFor(c.slug, q)} selected={nhom === c.slug} count={c.count}>
+            <ChipLink key={c.slug} href={hrefFor(c.slug, q, coSan)} selected={nhom === c.slug} count={c.count}>
               {c.name}
             </ChipLink>
           ))}
@@ -110,7 +115,14 @@ export async function ShelfResults({ q, nhom }: { q: string | null; nhom: string
           {shelf.items.length ? `${shelf.items.length} món khớp «${q}»` : null}
         </p>
       ) : null}
-      {shelf.items.length === 0 ? (
+      {shelf.items.length === 0 && coSan && !q ? (
+        <EmptyState
+          icon={<PackageCheck />}
+          title={nhom ? "Nhóm này chưa có món nào có sẵn" : "Chưa có món nào có sẵn"}
+          description="Món đang hết vẫn đặt trước được, hoặc bạn để lại số, có hàng mình nhắn."
+          action={<ButtonLink href={hrefFor(nhom, null)}>Xem tất cả</ButtonLink>}
+        />
+      ) : shelf.items.length === 0 ? (
         <EmptyState
           icon={<SearchX />}
           title={q ? `Kệ chưa có món nào khớp «${q}»` : "Nhóm này chưa có món nào"}

@@ -30,6 +30,7 @@ from app.modules.orders import (
     marketplace,
     notify,
     payments,
+    preorders,
     public,
     referrals,
     refs,
@@ -40,6 +41,7 @@ from app.modules.orders import (
     views,
 )
 from app.modules.orders.models import (
+    FulfillmentSource,
     MarketplaceListing,
     Order,
     OrderStatus,
@@ -137,34 +139,48 @@ async def quote(body: QuoteIn, request: Request, db: DbSession) -> QuoteOut:
     drops_map = {r.drop.id: r.drop for r in resolved if r.drop}
     if len(drops_map) > 1:
         problems.append("Mỗi đơn chỉ đặt trong một đợt. Bạn đặt riêng từng đợt giúp mình nhé.")
-    subtotal = sum(r.unit_price_vnd * r.line.quantity for r in resolved if not r.problem)
+    method = PaymentMethod(body.payment_method)
+    pre = [r for r in resolved if r.source == FulfillmentSource.PREORDER and not r.problem]
+    if pre and method != PaymentMethod.BANK_TRANSFER:
+        problems.append("Hàng đặt trước cần chuyển khoản trước, bạn chọn chuyển khoản giúp mình nhé.")
     addr = {"name": "Khách", "phone": "", **_address(body)}
     estimated = not (body.province and body.address_line)
-    opt = await shipping.checkout_fee(db, addr, service.order_weight(resolved), subtotal) if subtotal else None
-    fee = opt.fee_vnd if opt else 0
-    method = PaymentMethod(body.payment_method)
     drop = next(iter(drops_map.values()), None) if len(drops_map) == 1 else None
+    groups = service.split_groups(body.items)
+    # giỏ lẫn nguồn giao → mỗi nguồn một đơn, mỗi đơn một phí giao (xem service.split_groups)
+    subtotal = fee = deposit = 0
+    for kind, idxs in groups:
+        part = [resolved[i] for i in idxs if not resolved[i].problem]
+        sub = sum(r.unit_price_vnd * r.line.quantity for r in part)
+        opt = await shipping.checkout_fee(db, addr, service.order_weight(part), sub) if sub else None
+        subtotal, fee = subtotal + sub, fee + (opt.fee_vnd if opt else 0)
+        if kind == "drop":
+            deposit = service.deposit_for(drop, sub + (opt.fee_vnd if opt else 0), method)
     total = subtotal + fee
     lots = await refs.inbound_for_drop(db, drop.id) if drop else []
     eta = refs.eta_of(drop, lots)
-    hint = None
+    hints: list[str] = []
+    if any(k == "stock" for k, _ in groups) and not problems:
+        hints.append("Hàng có sẵn, mình gửi trong 1–2 ngày.")
     if drop is not None:
-        hint = f"Đợt {drop.code} chốt " + (
-            to_local(drop.closes_at).strftime("%d/%m") if drop.closes_at else "khi đủ suất"
-        )
+        h = f"Đợt {drop.code} chốt " + (to_local(drop.closes_at).strftime("%d/%m") if drop.closes_at else "khi đủ suất")
         if eta:
-            hint += f", hàng về dự kiến {eta:%d/%m}, giao cho bạn khoảng {eta + timedelta(days=1):%d/%m}–{eta + timedelta(days=3):%d/%m}."
+            h += f", hàng về dự kiến {eta:%d/%m}, giao cho bạn khoảng {eta + timedelta(days=1):%d/%m}–{eta + timedelta(days=3):%d/%m}."
         else:
-            hint += "."
-    elif resolved and not problems:
-        hint = "Hàng có sẵn, mình gửi trong 1–2 ngày."
+            h += "."
+        hints.append(h)
+    if pre:
+        days = max(r.lead_days or 0 for r in pre)
+        hints.append(f"Hàng đặt trước giao trong khoảng {days} ngày kể từ khi bạn chuyển khoản.")
+    if len(groups) > 1:
+        hints.append(f"Mình tách thành {len(groups)} đơn để món có sẵn không phải chờ; mỗi đơn chuyển khoản riêng.")
     ref_vnd, ref_note = await referrals.quote_hint(db, body.referral_code)
     return QuoteOut(
         lines=[service.quote_line(r) for r in resolved], subtotal_vnd=subtotal, shipping_fee_vnd=fee,
-        shipping_estimated=estimated, total_vnd=total, deposit_required_vnd=service.deposit_for(drop, total, method),
-        drops=[d for d in [refs.drop_brief(x) for x in drops_map.values()] if d], delivery_hint=hint,
+        shipping_estimated=estimated, total_vnd=total, deposit_required_vnd=deposit,
+        drops=[d for d in [refs.drop_brief(x) for x in drops_map.values()] if d], delivery_hint=" ".join(hints) or None,
         problems=problems, ok=not problems and bool(resolved),
-        referral_discount_vnd=min(ref_vnd, total), referral_note=ref_note,
+        referral_discount_vnd=min(ref_vnd, total), referral_note=ref_note, split_count=len(groups),
     )  # fmt: skip
 
 
@@ -179,12 +195,20 @@ async def checkout(body: CheckoutIn, request: Request, db: DbSession) -> PublicO
     """e4: đặt hàng một trang, không cần tài khoản. Giữ suất/tồn ngay trong giao dịch; phát `order.created`."""
     # đơn giữ suất ngay → chặn một máy giữ hết suất của đợt bằng đơn rác (ngưỡng rộng vì nhà mạng dùng chung IP)
     await ratelimit.limit(f"orders:checkout:{ratelimit.client_ip(request)}", 20, 600)
-    res = await service.create_order(
-        db, lines=body.items, name=body.name, phone=body.phone, address=_address(body),
-        payment_method=PaymentMethod(body.payment_method), channel=Channel.WEB, customer_note=body.note,
-        client_ref=body.client_ref, actor=Actor.CUSTOMER, raw=_attribution(body.src),
-        referral_code=(body.referral_code or "").strip().upper() or None,
-    )  # fmt: skip
+    groups = service.split_groups(body.items)
+    split = {"split_group": uuid.uuid4().hex} if len(groups) > 1 else {}
+    first: service.FinalizeResult | None = None
+    for n, (kind, idxs) in enumerate(groups):  # giỏ lẫn nguồn giao → mỗi nguồn một đơn, cùng một giao dịch
+        res = await service.create_order(
+            db, lines=[body.items[i] for i in idxs], name=body.name, phone=body.phone, address=_address(body),
+            payment_method=PaymentMethod(body.payment_method), channel=Channel.WEB, customer_note=body.note,
+            client_ref=(f"{body.client_ref}:{kind}" if split else body.client_ref) if body.client_ref else None,
+            actor=Actor.CUSTOMER, raw={**(_attribution(body.src) or {}), **split},
+            referral_code=(body.referral_code or "").strip().upper() or None if n == 0 else None,
+        )  # fmt: skip
+        first = first or res
+    assert first is not None
+    res = first
     if res.created and body.marketing_opt_in and res.order.customer_id:
         from app.modules.orders.models import Customer
 
@@ -394,7 +418,13 @@ async def sellable(_: CurrentUser, db: DbSession) -> list[SellableProduct]:
             stock = (
                 0
                 if inv is None
-                else max(0, inv.on_hand - inv.reserved - await service.pending_stock_qty(db, p.id, None))
+                else max(
+                    0,
+                    inv.on_hand
+                    - inv.reserved
+                    - await service.pending_stock_qty(db, p.id, None)
+                    - await preorders.waiting_qty(db, p.id, None),
+                )
             )
         out.append(
             SellableProduct(

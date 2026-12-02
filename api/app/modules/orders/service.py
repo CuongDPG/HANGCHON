@@ -27,7 +27,7 @@ from app.core.pagination import PageParams, Paginated, paginate
 from app.core.timeutil import now_utc
 from app.integrations import get_driver
 from app.modules.catalog.models import Drop, DropItem, DropStatus, Product, ProductStatus, ProductVariant, SaleMode
-from app.modules.orders import notify, refs
+from app.modules.orders import notify, preorders, refs
 from app.modules.orders.models import (
     PRE_SHIP_STATUSES,
     Customer,
@@ -188,6 +188,7 @@ class Resolved:
     problem: str | None = None
     source: FulfillmentSource = FulfillmentSource.DROP
     image_url: str | None = None
+    lead_days: int | None = None  # dòng đặt trước: giao trong khoảng N ngày
 
     @property
     def name(self) -> str:
@@ -285,13 +286,23 @@ async def resolve_lines(db: AsyncSession, lines: list[CartLineIn], opts: Resolve
                 continue
             r.source = FulfillmentSource.STOCK
             r.unit_price_vnd = base_price
+            if ln.preorder:
+                r.source = FulfillmentSource.PREORDER
+                r.lead_days = await preorders.lead_days(db, p)
+                if opts.store and not p.preorder_enabled:
+                    r.problem = "Món này chưa nhận đặt trước."
+                elif opts.store and await _in_open_drop(db, p.id):
+                    r.problem = "Món này đang mở đợt, bạn đặt theo đợt nhé."
+                elif ln.quantity > preorders.PREORDER_MAX_QTY:
+                    r.problem = f"Đặt trước tối đa {preorders.PREORDER_MAX_QTY} cái mỗi đơn."
         if idx in opts.price_overrides:
             r.unit_price_vnd = opts.price_overrides[idx]
 
     # suất / tồn: khoá theo thứ tự cố định (tránh khoá chéo), cộng dồn các dòng cùng món
     drop_keys = sorted({r.drop_item.id for r in out if r.drop_item and not r.problem}, key=str)
+    on_shelf = (FulfillmentSource.STOCK, FulfillmentSource.PREORDER)
     stock_keys = sorted(
-        {(r.product.id, r.variant.id if r.variant else None) for r in out if r.product and r.source == FulfillmentSource.STOCK and not r.problem},
+        {(r.product.id, r.variant.id if r.variant else None) for r in out if r.product and r.source in on_shelf and not r.problem},
         key=str,
     )  # fmt: skip
     remaining: dict[Any, int | None] = {}
@@ -309,10 +320,18 @@ async def resolve_lines(db: AsyncSession, lines: list[CartLineIn], opts: Resolve
             remaining[key] = 0
         else:
             held = await pending_stock_qty(db, key[0], key[1], opts.exclude_order_id)
+            # phần khách đã đặt trước mà chưa có hàng: hàng về là của họ trước
+            held += await preorders.waiting_qty(db, key[0], key[1], opts.exclude_order_id)
             remaining[key] = max(0, inv.on_hand - inv.reserved - held)
     want: dict[Any, int] = {}
     for r in out:
         if r.problem:
+            continue
+        if r.source == FulfillmentSource.PREORDER:
+            left = remaining.get((r.product.id, r.variant.id if r.variant else None)) or 0  # type: ignore[union-attr]
+            r.available = preorders.PREORDER_MAX_QTY
+            if left >= r.line.quantity:
+                r.problem = "Món này đang có sẵn, bạn chọn giao ngay nhé."
             continue
         key = r.drop_item.id if r.drop_item else (r.product.id, r.variant.id if r.variant else None)  # type: ignore[union-attr]
         r.available = remaining.get(key)
@@ -325,6 +344,17 @@ async def resolve_lines(db: AsyncSession, lines: list[CartLineIn], opts: Resolve
     return out
 
 
+async def _in_open_drop(db: AsyncSession, product_id: uuid.UUID) -> bool:
+    return bool(
+        await db.scalar(
+            select(func.count())
+            .select_from(DropItem)
+            .join(Drop, Drop.id == DropItem.drop_id)
+            .where(DropItem.product_id == product_id, Drop.status == DropStatus.OPEN)
+        )
+    )
+
+
 async def lines_of(db: AsyncSession, order: Order) -> list[CartLineIn]:
     """Dòng hàng của một đơn → dòng giỏ (để kiểm lại suất khi chốt nháp / mở lại đơn)."""
     di_ids = [i.drop_item_id for i in order.items if i.drop_item_id]
@@ -335,7 +365,11 @@ async def lines_of(db: AsyncSession, order: Order) -> list[CartLineIn]:
     )
     return [
         CartLineIn(
-            product_id=i.product_id, variant_id=i.variant_id, drop_id=drop_of.get(i.drop_item_id), quantity=i.quantity
+            product_id=i.product_id,
+            variant_id=i.variant_id,
+            drop_id=drop_of.get(i.drop_item_id),
+            quantity=i.quantity,
+            preorder=i.fulfillment_source == FulfillmentSource.PREORDER,
         )
         for i in order.items
         if i.product_id
@@ -359,7 +393,24 @@ def quote_line(r: Resolved) -> QuoteLineOut:
         available=r.available,
         ok=r.problem is None,
         problem=r.problem,
+        preorder_lead_days=r.lead_days if r.source == FulfillmentSource.PREORDER else None,
     )
+
+
+SPLIT_ORDER = ("stock", "drop", "preorder")
+
+
+def line_kind(ln: CartLineIn) -> str:
+    return "drop" if ln.drop_id else "preorder" if ln.preorder else "stock"
+
+
+def split_groups(lines: list[CartLineIn]) -> list[tuple[str, list[int]]]:
+    """Giỏ lẫn nguồn giao → mỗi nguồn một đơn (có sẵn gửi ngay, mua chung chờ đợt, đặt trước chờ hàng nhập), để món
+    có sẵn không phải chờ. Trả [(loại, vị trí các dòng)] theo thứ tự có sẵn → đợt → đặt trước."""
+    groups: dict[str, list[int]] = {}
+    for i, ln in enumerate(lines):
+        groups.setdefault(line_kind(ln), []).append(i)
+    return [(k, groups[k]) for k in SPLIT_ORDER if k in groups]
 
 
 def order_weight(resolved: list[Resolved]) -> int:
@@ -511,6 +562,13 @@ async def finalize(
             data={"lines": [quote_line(r).model_dump(mode="json") for r in resolved]},
         )
     drop = single_drop(resolved)
+    pre = [r for r in resolved if r.source == FulfillmentSource.PREORDER]
+    if pre and opts.store and order.payment_method != PaymentMethod.BANK_TRANSFER:
+        raise BadRequest(
+            "Hàng đặt trước cần chuyển khoản trước, bạn chọn chuyển khoản giúp mình nhé.", code="preorder_prepay"
+        )
+    if pre:
+        order.raw = {**order.raw, "preorder_lead_days": max(r.lead_days or 0 for r in pre)}
 
     # dòng hàng (thay toàn bộ dòng nháp)
     order.items.clear()
@@ -656,7 +714,8 @@ async def create_order(
 
 async def arrival_text(db: AsyncSession, order: Order) -> str | None:
     if not order.drop_id:
-        return None
+        eta = preorders.eta_of(order) if preorders.has_preorder(order) else None
+        return eta.strftime("%d/%m") if eta else None
     drop = await db.get(Drop, order.drop_id)
     eta = refs.eta_of(drop, await refs.inbound_for_drop(db, order.drop_id))
     return eta.strftime("%d/%m") if eta else None
@@ -666,6 +725,15 @@ async def advance_after_confirm(db: AsyncSession, order: Order, *, actor: Actor 
     """Đơn đã xác nhận (đã trả / COD) → chờ hàng về (đơn trong đợt, hàng chưa về) hoặc chờ giao."""
     if order.status not in (OrderStatus.CONFIRMED, OrderStatus.PENDING_PAYMENT):
         return
+    if preorders.has_preorder(order):
+        eta = preorders.fix_eta(order, order.paid_at or order.confirmed_at or now_utc())
+        set_status(
+            db, order, OrderStatus.AWAITING_STOCK,
+            "Đã xác nhận, chờ hàng đặt trước về" + (f", dự kiến giao khoảng {eta:%d/%m}" if eta else ""), actor=actor,
+        )  # fmt: skip
+        await db.flush()
+        await preorders.allocate(db, preorders.keys_of(order))  # kho đang có (hàng vừa về) → dành luôn
+        return
     if order.drop_id:
         drop = await db.get(Drop, order.drop_id)
         if drop is not None and not await refs.drop_arrived(db, drop):
@@ -674,6 +742,13 @@ async def advance_after_confirm(db: AsyncSession, order: Order, *, actor: Actor 
             )
             return
     set_status(db, order, OrderStatus.READY_TO_SHIP, "Đã xác nhận, mình đang chuẩn bị gói hàng", actor=actor)
+
+
+async def drop_ready(db: AsyncSession, order: Order) -> bool:
+    if not order.drop_id:
+        return True
+    drop = await db.get(Drop, order.drop_id)
+    return drop is None or await refs.drop_arrived(db, drop)
 
 
 async def mark_paid(db: AsyncSession, order: Order, payment: Payment | None, *, actor: Actor = Actor.SYSTEM) -> bool:
@@ -695,6 +770,8 @@ async def mark_paid(db: AsyncSession, order: Order, payment: Payment | None, *, 
     await events.emit(
         "order.paid", {"order_id": str(order.id), "payment_id": str(payment.id) if payment else None}, db=db
     )
+    if order.raw.get("preorder_lead_days"):  # có dòng đặt trước (kể cả đã được dành hàng ngay khi trả)
+        await events.emit("order.preorder_paid", {"order_id": str(order.id)}, db=db)
     from app.modules.orders import drops as drop_svc
 
     await drop_svc.check_low_stock(db, [i for i in order.items if i.fulfillment_source == FulfillmentSource.STOCK])
@@ -724,6 +801,9 @@ async def cancel_order(
     await control.cancel_pending(db, action="orders.confirm_draft", ref_type="orders", ref_id=order.id)
     await db.flush()
     await events.emit("order.cancelled", {"order_id": str(order.id), "was_paid": was_paid}, db=db)
+    freed = preorders.keys_of(order, FulfillmentSource.STOCK)
+    if freed:  # tồn vừa nhả → đơn đặt trước đang chờ
+        await preorders.allocate(db, freed)
     if was_paid:
         from app.modules.orders import returns as ret_svc
 

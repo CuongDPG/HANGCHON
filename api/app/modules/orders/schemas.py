@@ -298,6 +298,7 @@ class CartLineIn(BaseModel):
     variant_id: uuid.UUID | None = None
     drop_id: uuid.UUID | None = Field(default=None, description="Có = đặt trong đợt; không = hàng giữ sẵn")
     quantity: int = Field(ge=1, le=99)
+    preorder: bool = Field(default=False, description="Đặt trước món giữ sẵn đang hết (không kèm drop_id)")
 
 
 class AddressFields(BaseModel):
@@ -355,6 +356,7 @@ class QuoteLineOut(BaseModel):
     available: int | None = Field(description="Số suất/món còn đặt được (null = không giới hạn)")
     ok: bool
     problem: str | None = None
+    preorder_lead_days: int | None = Field(default=None, description="Dòng đặt trước: giao trong khoảng N ngày")
 
 
 class ShippingOption(BaseModel):
@@ -380,6 +382,7 @@ class QuoteOut(BaseModel):
     ok: bool
     referral_discount_vnd: int = Field(default=0, description="h7: quà giảm cho bạn mới có mã giới thiệu (dự kiến)")
     referral_note: str | None = None
+    split_count: int = Field(default=1, description="Giỏ lẫn nguồn giao (có sẵn / đợt / đặt trước) → tách thành N đơn")
 
 
 class PaymentInfo(BaseModel):
@@ -475,6 +478,19 @@ class PublicOrderOut(BaseModel):
     can_request_return: bool
     notify_hint: str | None
     reviews: list[PublicReviewLink] = Field(default_factory=list)
+    preorder_eta: date | None = Field(default=None, description="Đơn đặt trước: ngày giao dự kiến (trả tiền + N ngày)")
+    split_orders: list[SplitOrderRef] = Field(
+        default_factory=list, description="Các đơn đặt cùng lần (giỏ lẫn nguồn giao được tách)"
+    )
+
+
+class SplitOrderRef(BaseModel):
+    code: str
+    token: str
+    kind: Literal["stock", "drop", "preorder"]
+    label: str
+    total_vnd: int
+    amount_due_vnd: int
 
 
 class LookupIn(BaseModel):
@@ -765,6 +781,8 @@ class InventoryRow(BaseModel):
     threshold_is_default: bool = True
     default_threshold: int = 3
     last_counted_at: datetime | None = None
+    preorder_waiting: int = Field(default=0, description="Số cái khách đã đặt trước, chờ hàng về")
+    notice: str | None = Field(default=None, description="Lời báo kèm kết quả (vd món tự chuyển sang «Cả hai»)")
 
 
 class InventoryCreateIn(BaseModel):

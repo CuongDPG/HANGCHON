@@ -36,7 +36,9 @@ export type ReturnKind = "return" | "exchange" | "refund_only";
 export type ReturnReason = "defect" | "wrong_item" | "damaged_in_shipping" | "not_as_described" | "changed_mind" | "other";
 export type ReturnStatus = "requested" | "pending_decision" | "approved" | "rejected" | "awaiting_item" | "received" | "refunded" | "exchanged" | "closed";
 
-export type CartLine = { product_id: string; variant_id?: string | null; drop_id?: string | null; quantity: number };
+/** `preorder` = đặt trước món giữ sẵn đang hết (không kèm `drop_id`). */
+export type CartLine = { product_id: string; variant_id?: string | null; drop_id?: string | null; preorder?: boolean; quantity: number };
+export type FulfillmentSource = "drop" | "stock" | "preorder";
 export type AddressFields = { address_line?: string | null; ward?: string | null; district?: string | null; province?: string | null };
 
 export type DropBrief = { id: string; code: string; title: string; status: string; closes_at: string | null; expected_arrival_date: string | null };
@@ -46,7 +48,7 @@ export type QuoteLine = {
   variant_id: string | null;
   drop_id: string | null;
   drop_item_id: string | null;
-  fulfillment_source: "drop" | "stock";
+  fulfillment_source: FulfillmentSource;
   name: string;
   variant_name: string | null;
   slug: string | null;
@@ -57,6 +59,7 @@ export type QuoteLine = {
   available: number | null;
   ok: boolean;
   problem: string | null;
+  preorder_lead_days?: number | null;
 };
 
 export type Quote = {
@@ -73,6 +76,8 @@ export type Quote = {
   /** h7: quà giảm cho bạn mới có mã giới thiệu (dự kiến; áp thật khi đặt nếu là đơn đầu). */
   referral_discount_vnd: number;
   referral_note: string | null;
+  /** Giỏ lẫn nguồn giao (có sẵn / đợt / đặt trước) → tách thành N đơn. */
+  split_count: number;
 };
 
 export type CheckoutInput = AddressFields & {
@@ -138,7 +143,13 @@ export type PublicOrder = {
   notify_hint: string | null;
   /** e8: món đã nhận chờ khách đánh giá (link một lần /danh-gia/<token>). */
   reviews: { name: string; token: string; status: string }[];
+  /** Đơn đặt trước: ngày giao dự kiến (yyyy-mm-dd). */
+  preorder_eta: string | null;
+  /** Các đơn đặt cùng lần (giỏ lẫn nguồn giao được tách). */
+  split_orders: SplitOrderRef[];
 };
+
+export type SplitOrderRef = { code: string; token: string; kind: "stock" | "drop" | "preorder"; label: string; total_vnd: number; amount_due_vnd: number };
 
 export type OrderListItem = {
   id: string;
@@ -173,7 +184,7 @@ export type OrderCounts = Record<Exclude<StatusGroup, "tat_ca">, number> & {
 };
 
 export type OrderEvent = { id: string; kind: string; status: OrderStatus | null; title: string; detail: string | null; visible_to_customer: boolean; actor: string; occurred_at: string };
-export type OrderItem = { id: string; product_id: string | null; drop_item_id: string | null; fulfillment_source: "drop" | "stock"; name: string; variant_name: string | null; sku: string | null; quantity: number; unit_price_vnd: number; line_total_vnd: number };
+export type OrderItem = { id: string; product_id: string | null; drop_item_id: string | null; fulfillment_source: FulfillmentSource; name: string; variant_name: string | null; sku: string | null; quantity: number; unit_price_vnd: number; line_total_vnd: number };
 export type Payment = {
   id: string;
   order_id: string | null;
@@ -279,6 +290,10 @@ export type InventoryRow = {
   threshold_is_default: boolean;
   default_threshold: number;
   last_counted_at: string | null;
+  /** Số cái khách đặt trước, chờ hàng về. */
+  preorder_waiting: number;
+  /** Lời báo kèm kết quả (vd món tự chuyển sang «Cả hai»). */
+  notice: string | null;
 };
 export type StockCandidate = { product_id: string; variant_id: string | null; name: string };
 export type InventoryMovement = { id: string; delta_on_hand: number; reason: string; reason_label: string; note: string | null; created_by_name: string | null; created_at: string };
@@ -456,6 +471,8 @@ export type MyOrder = {
   total_vnd: number;
   items_summary: string;
   item_count: number;
+  /** Đơn đặt trước còn chờ hàng: ngày giao dự kiến. */
+  preorder_eta: string | null;
 };
 
 const ACC = "/api/store/account";

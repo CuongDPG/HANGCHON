@@ -174,7 +174,11 @@ test("một món hàng từ đề tìm tới đánh giá của khách", async ({
   await expect(main.getByRole("img", { name: /Đã chọn \d+ trong/ })).toHaveCount(0);
   await expect(main.getByText("Giữ ấm tới chiều.").first()).toBeVisible();
   await expect(main.getByRole("link", { name: "Xem hồ sơ chọn" })).toHaveCount(0);
-  await page.getByRole("region", { name: "Đặt mua" }).filter({ visible: true }).first().getByRole("button", { name: /Đặt ngay|Đặt mua chung/ }).click();
+  const buy = page.getByRole("region", { name: "Đặt mua" }).filter({ visible: true }).first();
+  // bài tồn kho chạy song song có thể nhập tồn cho món này (món «Theo đợt» có tồn tự thành «Cả hai»): chọn mua theo đợt
+  const byDrop = buy.getByRole("radio", { name: "Mua theo đợt" });
+  if (await byDrop.count()) await byDrop.click();
+  await buy.getByRole("button", { name: /Đặt ngay|Đặt mua chung/ }).click();
   await expect(page).toHaveURL(/\/(cua-toi|dat-hang)/);
   if (page.url().includes("/cua-toi")) await main.getByRole("link", { name: "Đặt hàng" }).click();
   await main.getByLabel("Số điện thoại").fill("0900000777");

@@ -42,7 +42,7 @@ async function DropsBody() {
       <EmptyState
         icon={<Hourglass />}
         title="Chưa có đợt nào đang mở"
-        description="Đợt mua chung đầu tiên sẽ mở khi mình thử xong vài món. Trong lúc chờ, bạn xem kệ hàng nhé."
+        description="Lúc này chưa mở đợt nào. Món có sẵn trên kệ mình vẫn gửi ngay; món đang hết bạn đặt trước được."
         action={<ButtonLink href="/">Xem kệ hàng</ButtonLink>}
       />
     );

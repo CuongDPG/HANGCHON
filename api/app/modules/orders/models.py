@@ -93,6 +93,7 @@ class MatchMethod(StrEnum):
 class FulfillmentSource(StrEnum):
     DROP = "drop"
     STOCK = "stock"
+    PREORDER = "preorder"  # món giữ sẵn đang hết: khách trả trước, hàng về thì dành cho đơn cũ nhất trước (→ STOCK)
 
 
 class ReturnKind(StrEnum):

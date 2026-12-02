@@ -123,13 +123,24 @@ async def shelf(
     db: DbSession,
     nhom: Annotated[str | None, Query(max_length=140, description="slug nhóm hàng")] = None,
     q: Annotated[str | None, Query(max_length=120)] = None,
+    co_san: Annotated[bool, Query(description="Chỉ món có sẵn, giao ngay")] = False,
 ) -> Any:
-    return await public.shelf(db, category=nhom, q=q)
+    return await public.shelf(db, category=nhom, q=q, in_stock=co_san)
 
 
 @store.get("/products/{slug}", response_model=ProductDetail)
 async def product(slug: str, db: DbSession) -> Any:
     return await public.product_detail(db, await product_svc.get_by_slug(db, slug))
+
+
+@store.post("/products/{slug}/remind", response_model=ReminderOut, status_code=status.HTTP_201_CREATED)
+async def product_remind(slug: str, body: ReminderIn, request: Request, db: DbSession) -> Any:
+    """«Báo mình khi có hàng»: món hết hàng, không đặt trước, không đợt mở."""
+    from app.modules.catalog import restock
+
+    await limit(f"remind:{client_ip(request)}", 10, 600)
+    p = await product_svc.get_by_slug(db, slug)
+    return {"added": await restock.add_reminder(db, p, body.contact)}
 
 
 @store.get("/drops", response_model=DropsOverview)
@@ -301,10 +312,20 @@ def _row(p: Product) -> dict[str, Any]:
 
 
 async def _desk_product(db: AsyncSession, p: Product) -> DeskProduct:
+    from app.modules.catalog.inventory import available_stock
+    from app.modules.catalog.models import InventoryItem
+    from app.modules.orders.preorders import waiting_for_product  # chỉ đọc bảng orders
+
     await db.refresh(p, ["images"])
     c = await db.get(Candidate, p.candidate_id) if p.candidate_id else None
+    invs = list((await db.execute(select(InventoryItem).where(InventoryItem.product_id == p.id))).scalars())
+    waiting = await waiting_for_product(db, p.id)
     return DeskProduct(
         **ProductOut.model_validate(p).model_dump(),
+        stock_on_hand=sum(i.on_hand for i in invs),
+        stock_available=sum((await available_stock(db, [p.id])).values()),
+        preorder_waiting=waiting,
+        preorder_default_lead_days=await public.lead_default(db),
         images=[
             DeskImageSet(**image_set(i), source="supplier" if i.kind == ImageKind.SUPPLIER else "own")
             for i in sorted(p.images, key=lambda i: i.position)

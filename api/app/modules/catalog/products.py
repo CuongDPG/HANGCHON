@@ -29,7 +29,7 @@ log = logging.getLogger("app.catalog")
 
 EDITABLE_FIELDS = (
     "name", "subtitle", "short_description", "description", "specs", "faq", "price_vnd", "compare_at_price_vnd",
-    "category_id", "sale_mode", "reason_selected", "not_satisfied", "trial_days", "weight_grams", "origin_country",
+    "category_id", "sale_mode", "preorder_enabled", "preorder_lead_days", "reason_selected", "not_satisfied", "trial_days", "weight_grams", "origin_country",
     "brand", "gtin", "seo_title", "seo_description", "feed_enabled", "is_consumable", "reorder_days",
 )  # fmt: skip
 

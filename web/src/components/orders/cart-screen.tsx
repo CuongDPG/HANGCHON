@@ -5,22 +5,29 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { Badge, ButtonLink, Card, DataList, EmptyState, IconButton, ImageBox, Money, SkeletonList } from "@/components/ui";
 import { useQuote } from "@/lib/api/orders";
-import { cartSubtotal, groupByDrop, removeFromCart, setCartQuantity, useCart, useIsClient, type CartItem } from "@/lib/cart";
+import { cartSubtotal, groupBySource, removeFromCart, setCartQuantity, useCart, useIsClient, type CartItem } from "@/lib/cart";
 import { QuantityStepper } from "./quantity-stepper";
 
-/** Giỏ hàng (e4), tab đầu của «Của tôi» (đầu trang do trang lo): món theo đợt, đổi số lượng, kiểm suất còn lại với máy chủ. */
+/**
+ * Giỏ hàng (e4), tab đầu của «Của tôi» (đầu trang do trang lo): món theo cách giao (có sẵn · đợt · đặt trước), đổi số
+ * lượng, kiểm suất/tồn còn lại với máy chủ. Mỗi cách giao thành một đơn riêng khi đặt.
+ */
 export function CartScreen() {
   const items = useCart();
   const hydrated = useIsClient();
-  const lines = useMemo(() => items.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, drop_id: i.dropId ?? null, quantity: i.quantity })), [items]);
+  const lines = useMemo(
+    () => items.map((i) => ({ product_id: i.productId, variant_id: i.variantId ?? null, drop_id: i.dropId ?? null, preorder: !!i.preorder, quantity: i.quantity })),
+    [items],
+  );
   const quote = useQuote({ items: lines });
   const byKey = new Map<string, { problem: string | null; price: number }>();
   quote.data?.lines.forEach((l, idx) => {
     const item = items[idx];
     if (item) byKey.set(item.key, { problem: l.problem, price: l.unit_price_vnd });
   });
-  const groups = groupByDrop(items);
+  const groups = groupBySource(items);
   const dropGroups = groups.filter((g) => g.dropId);
+  const sources = new Set(groups.map((g) => g.source)).size;
   const firstDrop = dropGroups[0]?.dropId;
 
   if (!hydrated) return <SkeletonList rows={2} />;
@@ -31,12 +38,12 @@ export function CartScreen() {
         <EmptyState
           icon={<ShoppingBag />}
           title="Giỏ đang trống"
-          description="Chọn món trên kệ hoặc trong đợt mua chung đang mở. Không cần tạo tài khoản để đặt."
+          description="Chọn món trên kệ: món có sẵn mình gửi ngay, món đang hết thì đặt trước hoặc mua chung. Không cần tạo tài khoản để đặt."
           action={
             <>
-              <ButtonLink href="/">Xem kệ hàng</ButtonLink>
-              <ButtonLink href="/dot" variant="secondary">
-                Mua chung đang mở
+              <ButtonLink href="/?co_san=1">Xem món có sẵn</ButtonLink>
+              <ButtonLink href="/" variant="secondary">
+                Cả kệ hàng
               </ButtonLink>
             </>
           }
@@ -51,10 +58,12 @@ export function CartScreen() {
       <div className="flex flex-col gap-5">
         <p className="text-[14px] text-ink-2">Giá và suất còn lại được kiểm lại lúc bạn đặt.</p>
         {groups.map((g) => (
-          <section key={g.dropId ?? "stock"} className="flex flex-col gap-2" aria-label={g.label}>
+          <section key={g.dropId ?? g.source} className="flex flex-col gap-2" aria-label={g.label}>
             <div className="flex items-center gap-2">
               <h2 className="font-sans text-[15px] font-semibold">{g.label}</h2>
-              {g.dropId ? <Badge tone="accent">Gom đơn</Badge> : null}
+              {g.source === "drop" ? <Badge tone="accent">Gom đơn</Badge> : null}
+              {g.source === "stock" ? <Badge tone="success">Gửi trong 1–2 ngày</Badge> : null}
+              {g.source === "preorder" ? <Badge tone="warning">Chờ hàng về</Badge> : null}
             </div>
             <ul className="flex flex-col gap-2">
               {g.items.map((i) => (
@@ -67,7 +76,9 @@ export function CartScreen() {
       <Card className="flex flex-col gap-3 md:sticky md:top-20">
         <DataList items={[{ label: "Tạm tính", value: <Money value={subtotal} /> }, { label: "Phí giao", value: <span className="text-ink-2">tính ở bước sau</span> }]} />
         {dropGroups.length > 1 ? (
-          <p className="text-[14px] text-ink-2">Giỏ có món của {dropGroups.length} đợt. Mỗi đơn đặt trong một đợt, bạn đặt lần lượt nhé.</p>
+          <p className="text-[14px] text-ink-2">Giỏ có món của {dropGroups.length} đợt. Mỗi lần đặt một đợt, bạn đặt lần lượt nhé.</p>
+        ) : sources > 1 ? (
+          <p className="text-[14px] text-ink-2">Mỗi cách giao thành một đơn riêng, để món có sẵn gửi ngay không phải chờ.</p>
         ) : null}
         <ButtonLink href={firstDrop ? `/dat-hang?dot=${encodeURIComponent(firstDrop)}` : "/dat-hang"} block size="lg">
           Đặt hàng
@@ -90,6 +101,10 @@ function CartRow({ item, problem, price }: { item: CartItem; problem: string | n
         <div className="flex items-start justify-between gap-2">
           <Link href={`/san-pham/${encodeURIComponent(item.slug)}`} className="min-w-0 text-[15px] leading-snug font-semibold [text-wrap:pretty]">
             {item.name}
+            {item.variantName ? <span className="block text-[13px] font-normal text-ink-2">{item.variantName}</span> : null}
+            {item.preorder && item.preorderDays ? (
+              <span className="block text-[13px] font-normal text-ink-2">Giao trong khoảng {item.preorderDays} ngày</span>
+            ) : null}
           </Link>
           <IconButton label={`Bỏ ${item.name} khỏi giỏ`} icon={<Trash2 />} size="sm" onClick={() => removeFromCart(item.key)} className="-mt-1 -mr-1 text-ink-2" />
         </div>

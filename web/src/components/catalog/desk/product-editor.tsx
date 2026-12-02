@@ -23,6 +23,8 @@ type Draft = {
   price_vnd: string;
   compare_at_price_vnd: string;
   sale_mode: DeskProduct["sale_mode"];
+  preorder_enabled: boolean;
+  preorder_lead_days: string;
   category_id: string | null;
   weight_grams: string;
   origin_country: string | null;
@@ -46,6 +48,8 @@ function toDraft(p: DeskProduct): Draft {
     price_vnd: p.price_vnd ? String(p.price_vnd) : "",
     compare_at_price_vnd: s(p.compare_at_price_vnd),
     sale_mode: p.sale_mode,
+    preorder_enabled: p.preorder_enabled,
+    preorder_lead_days: s(p.preorder_lead_days),
     category_id: p.category_id,
     weight_grams: s(p.weight_grams),
     origin_country: p.origin_country,
@@ -62,6 +66,8 @@ function toPatch(d: Draft): ProductPatch {
     price_vnd: n(d.price_vnd) ?? 0,
     compare_at_price_vnd: n(d.compare_at_price_vnd),
     sale_mode: d.sale_mode,
+    preorder_enabled: d.preorder_enabled,
+    preorder_lead_days: n(d.preorder_lead_days) || null,
     category_id: d.category_id,
     weight_grams: n(d.weight_grams),
     origin_country: d.origin_country,
@@ -99,17 +105,45 @@ export function CommerceForm({ p }: { p: DeskProduct }) {
           <Input label="Giá bán" inputMode="numeric" trailing="đ" value={draft.price_vnd} onChange={(e) => set("price_vnd", e.target.value)} error={!draft.price_vnd ? "Cần giá trước khi đăng" : undefined} />
           <Input label="Giá gạch" hint="Không bắt buộc" inputMode="numeric" trailing="đ" value={draft.compare_at_price_vnd} onChange={(e) => set("compare_at_price_vnd", e.target.value)} />
         </div>
-        <Segmented
-          aria-label="Cách bán"
-          block
-          value={draft.sale_mode}
-          onChange={(v) => set("sale_mode", v)}
-          options={[
-            { value: "drop", label: "Theo đợt" },
-            { value: "in_stock", label: "Giữ sẵn" },
-            { value: "both", label: "Cả hai" },
-          ]}
-        />
+        <div className="flex flex-col gap-1.5">
+          <Segmented
+            aria-label="Cách bán"
+            block
+            value={draft.sale_mode}
+            onChange={(v) => set("sale_mode", v)}
+            options={[
+              { value: "drop", label: "Theo đợt" },
+              { value: "in_stock", label: "Giữ sẵn" },
+              { value: "both", label: "Cả hai" },
+            ]}
+          />
+          <p className="text-[13px] text-ink-2" data-testid="stock-line">
+            Tồn kho {p.stock_on_hand} · còn bán {p.stock_available}
+            {p.preorder_waiting ? ` · ${p.preorder_waiting} cái khách đặt trước đang chờ` : ""}
+          </p>
+        </div>
+        {draft.sale_mode !== "drop" ? (
+          <div className="flex flex-col gap-2">
+            <Switch
+              label="Cho đặt trước khi hết hàng"
+              description="Khách trả trước, hàng về giao cho đơn cũ nhất trước."
+              checked={draft.preorder_enabled}
+              onChange={(v) => set("preorder_enabled", v)}
+            />
+            {draft.preorder_enabled ? (
+              <Input
+                label="Giao trong khoảng (ngày)"
+                inputMode="numeric"
+                trailing="ngày"
+                placeholder={String(p.preorder_default_lead_days)}
+                hint={`Trống = ${p.preorder_default_lead_days} ngày`}
+                value={draft.preorder_lead_days}
+                onChange={(e) => set("preorder_lead_days", e.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+                wrapperClassName="max-w-48"
+              />
+            ) : null}
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-3">
           <InlineSelect
             label="Nhóm hàng"
