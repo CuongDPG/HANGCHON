@@ -7,6 +7,7 @@ import { useState } from "react";
 import {
   Badge,
   Button,
+  ButtonLink,
   CardLink,
   DateTime,
   EmptyState,
@@ -64,6 +65,17 @@ export function SupplyScreen() {
 }
 
 function OrdersTab({ candidateId }: { candidateId: string | null }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <ButtonLink href="/desk/nhap-hang/dat-them" size="sm" className="self-start" icon={<Plus className="size-4" aria-hidden />}>
+        Đặt thêm hàng
+      </ButtonLink>
+      <OrdersList candidateId={candidateId} />
+    </div>
+  );
+}
+
+function OrdersList({ candidateId }: { candidateId: string | null }) {
   const { data, isPending, error } = usePurchaseOrders(candidateId ? { candidate_id: candidateId } : {});
   if (isPending) return <SkeletonList rows={3} />;
   if (error) return <EmptyState tone="error" title="Chưa tải được đơn" description={error.message} />;
@@ -72,7 +84,7 @@ function OrdersTab({ candidateId }: { candidateId: string | null }) {
       <EmptyState
         icon={<Package />}
         title="Chưa có đơn đặt nào"
-        description="Chuyển một món sang cột «Mua mẫu» trên bàn chọn, AI sẽ soạn đơn đặt mẫu để chị duyệt. Đóng đợt bán thì AI soạn đơn đặt lô."
+        description="Chuyển một món sang cột «Mua mẫu» trên bàn chọn, AI sẽ soạn đơn đặt mẫu để chị duyệt. Đóng đợt bán thì AI soạn đơn đặt lô; khách trả tiền món đặt trước thì AI gom thành đơn nhập bù. Hàng giữ sẵn sắp hết thì bấm «Đặt thêm hàng»."
       />
     );
   return (
@@ -98,6 +110,9 @@ function OrdersTab({ candidateId }: { candidateId: string | null }) {
                 </span>
               </div>
             </div>
+            {po.source_order_ids?.length ? (
+              <p className="mt-2 text-[13px] text-ink-2">Gom từ {po.source_order_ids.length} đơn khách đặt trước</p>
+            ) : null}
             {po.missing_documents.length ? (
               <p className="mt-2 flex items-center gap-1.5 text-[13px] text-review">
                 <AlertTriangle className="size-4" aria-hidden /> Thiếu {po.missing_documents.length} chứng từ

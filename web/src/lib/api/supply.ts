@@ -143,12 +143,13 @@ export const PO_STATUS_LABELS: Record<POStatus, string> = {
   received: "Đã nhận đủ",
   cancelled: "Đã huỷ",
 };
-export const PO_KIND_LABELS = { sample: "Đặt mẫu", batch: "Đặt lô", restock: "Bổ sung hàng" } as const;
+export const PO_KIND_LABELS = { sample: "Đặt mẫu", batch: "Đặt lô", restock: "Nhập bù" } as const;
 
 export type POLine = {
   id: string;
   candidate_id: string | null;
   product_id: string | null;
+  variant_id: string | null;
   description: string;
   source_url: string | null;
   quantity: number;
@@ -213,6 +214,8 @@ export type PurchaseOrder = {
   received_at: string | null;
   ai_generated: boolean;
   notes: string | null;
+  /** Đơn khách đặt trước đã gom vào đơn nhập bù này (AI gom, chờ chị duyệt). */
+  source_order_ids: string[];
   created_at: string;
   lines: POLine[];
   supplier_name: string | null;
@@ -513,6 +516,63 @@ export function useUpdatePO() {
   return useMutation({
     mutationFn: ({ id, ...body }: { id: string; message_draft?: string; notes?: string; expected_at?: string | null }) =>
       api.patch<PurchaseOrder>(`${S}/purchase-orders/${id}`, body),
+    onSuccess: invalidate,
+  });
+}
+
+/* ---------- g8: nhập bù hàng giữ sẵn (bán liên tục) ---------- */
+
+export type RestockOption = { product_id: string; variant_id: string | null; name: string; available: number | null; low: boolean };
+export type RestockSuggestion = {
+  product_id: string;
+  variant_id: string | null;
+  name: string;
+  description: string;
+  source_url: string | null;
+  supplier_id: string | null;
+  supplier_name: string | null;
+  supplier_basis: string | null;
+  currency: string;
+  unit_price_amount: Dec;
+  suggested_qty: number;
+  qty_basis: string;
+  available: number | null;
+  sold_30d: number;
+  last_po_code: string | null;
+};
+export type RestockLineInput = {
+  product_id: string;
+  variant_id: string | null;
+  description: string;
+  source_url?: string | null;
+  quantity: number;
+  unit_price_amount: string;
+};
+
+/** Khoá chọn món trong form: «product_id|variant_id». */
+export const restockKey = (productId: string, variantId: string | null) => `${productId}|${variantId ?? ""}`;
+
+export function useRestockOptions() {
+  return useQuery({ queryKey: ["supply", "restock-options"], queryFn: () => api.get<RestockOption[]>(`${S}/restock/options`) });
+}
+
+export function fetchRestockSuggestion(productId: string, variantId: string | null) {
+  return api.get<RestockSuggestion>(`${S}/restock/suggestion`, { query: { product_id: productId, variant_id: variantId ?? undefined } });
+}
+
+export function useRestockSuggestion(productId: string | null, variantId: string | null) {
+  return useQuery({
+    queryKey: ["supply", "restock-suggestion", productId, variantId],
+    queryFn: () => fetchRestockSuggestion(productId!, variantId),
+    enabled: !!productId,
+  });
+}
+
+export function useCreateRestockOrder() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: { supplier_id: string | null; currency: string; notes?: string | null; lines: RestockLineInput[] }) =>
+      api.post<PurchaseOrder>(`${S}/purchase-orders`, { kind: "restock", ...body }),
     onSuccess: invalidate,
   });
 }

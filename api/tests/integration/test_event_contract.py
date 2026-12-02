@@ -44,7 +44,7 @@ CONTRACT: dict[str, set[str]] = {
     "order.unpaid": {"finance", "catalog"},
     "inventory.adjust_requested": {"catalog"},
     "inventory.restocked": {"orders"},
-    "order.preorder_paid": set(),
+    "order.preorder_paid": {"supply"},
     "order.preorder_allocated": {"catalog"},
     "order.cancelled": {"catalog"},
     "inbound.arrived": {"orders", "catalog"},

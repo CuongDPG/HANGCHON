@@ -160,7 +160,7 @@ async def _ack_restock(ctx: control.ActionContext) -> control.HandlerResult:
         return control.HandlerResult(
             result={"available": ctx.payload.get("available")},
             summary=f"Báo chị: {p.get('name', 'món giữ sẵn')} còn {max(int(p.get('available') or 0), 0)} cái "
-            f"(ngưỡng {p.get('threshold')}). Chị cân nhắc đặt thêm.",
+            f"(ngưỡng {p.get('threshold')}). Bấm «Đặt thêm» ở tab Tồn để soạn đơn nhập bù.",
         )
     return control.HandlerResult(result={"acknowledged": True}, summary="Chị đã biết món sắp hết")
 

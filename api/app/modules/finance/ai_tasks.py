@@ -22,6 +22,9 @@ class WeeklyInsightsIn(BaseModel):
     top_posts: list[dict[str, Any]] = Field(default_factory=list)
     previous_week_revenue_vnd: int | None = None
     previous_week_order_count: int | None = None
+    restock_hints: list[dict[str, Any]] = Field(
+        default_factory=list, description="Món giữ sẵn sắp hết: name, available (còn bán được), sold_this_week"
+    )
 
 
 class WeeklyInsightsOut(BaseModel):
@@ -46,7 +49,10 @@ ai.task(
         "có số tuần trước.\n"
         "Không được: bịa số liệu hay nguyên nhân không có căn cứ; nói quá; khuyên chạy quảng cáo hay giảm giá khi số "
         "liệu không cho thấy điều đó. Dữ liệu trống (0 đơn) thì nói thẳng là chưa đủ số liệu để rút ra điều gì, "
-        "và gợi ý việc nên làm để có số liệu."
+        "và gợi ý việc nên làm để có số liệu (mở một đợt nhỏ, hoặc để vài món giữ sẵn / nhận đặt trước bán liên tục).\n"
+        "Cửa hàng bán cả theo đợt lẫn liên tục (hàng giữ sẵn, đặt trước). `restock_hints` là món giữ sẵn sắp hết: món "
+        "nào bán được trong tuần mà sắp hết thì gợi ý nhập bù giữ sẵn (nút «Đặt thêm» ở Tồn kho) để khỏi đứt hàng; "
+        "đừng mặc định khuyên mở đợt cho mọi món."
     ),
 )
 
@@ -64,7 +70,8 @@ def _fake(inp: WeeklyInsightsIn) -> WeeklyInsightsOut:
         return WeeklyInsightsOut(
             summary=f"{inp.week} chưa có đơn nào được ghi sổ.",
             highlights=[
-                "Chưa đủ số liệu để rút ra món hay bài nào hiệu quả; tuần tới chị mở một đợt nhỏ để có số đo đầu tiên.",
+                "Chưa đủ số liệu để rút ra món hay bài nào hiệu quả; tuần tới chị mở một đợt nhỏ hoặc để vài món giữ "
+                "sẵn bán liên tục để có số đo đầu tiên.",
                 f"Chi phí AI tuần này {_vnd(inp.ai_cost_vnd)}, chủ yếu cho săn hàng và soạn nội dung.",
             ],
         )
@@ -73,6 +80,12 @@ def _fake(inp: WeeklyInsightsIn) -> WeeklyInsightsOut:
         p = inp.top_products[0]
         margin = f", biên {p['margin_pct']}%".replace(".", ",") if p.get("margin_pct") is not None else ""
         hs.append(f"«{p['name']}» ra nhiều đơn nhất ({p['orders']} đơn{margin}); tuần tới nên giữ món này ở đầu kệ.")
+    hot = next((h for h in inp.restock_hints if h.get("sold_this_week")), None)
+    if hot:
+        hs.append(
+            f"«{hot['name']}» bán {hot['sold_this_week']} cái trong tuần, còn {hot['available']} cái giữ sẵn; chị bấm "
+            "«Đặt thêm» ở Tồn kho để nhập bù, khỏi đứt hàng."
+        )
     if inp.top_posts:
         post = inp.top_posts[0]
         hs.append(f"Bài «{post['title']}» kéo {post['orders']} đơn; chị cân nhắc làm thêm một bài cùng kiểu.")

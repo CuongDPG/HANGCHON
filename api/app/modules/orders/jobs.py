@@ -102,6 +102,16 @@ async def pull_marketplaces(ctx: dict[str, Any]) -> int:
     return total
 
 
+@cron("orders.push_marketplace_stock", second={0})
+async def push_marketplace_stock(ctx: dict[str, Any]) -> int:
+    """g9 bán liên tục: mỗi phút so số còn bán được với số đã báo sàn, lệch thì đẩy (bán web/chat/sàn khác, nhập lô,
+    điều chỉnh, huỷ, hoàn đều làm tồn đổi). Không lệch thì không gọi sàn; sàn lỗi thì phút sau thử lại."""
+    async with ctx["db"]() as db:
+        out = await marketplace.push_stock(db)
+        await db.commit()
+        return out.synced
+
+
 @cron("orders.complete_delivered", hour={3}, minute={30})
 async def complete_delivered(ctx: dict[str, Any]) -> int:
     """Đơn đã giao quá hạn đổi trả, không có yêu cầu đang mở → hoàn tất."""

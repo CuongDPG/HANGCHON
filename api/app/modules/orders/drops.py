@@ -317,7 +317,7 @@ async def check_low_stock_keys(db: AsyncSession, keys: set[tuple[uuid.UUID, uuid
             {"inventory_item_id": str(inv.id), "product_id": str(product_id), "available": available},
             {"name": name, "on_hand": inv.on_hand, "reserved": inv.reserved, "pending_orders": held,
              "available": available, "threshold": threshold},
-            db=db, summary=f"Còn {max(available, 0)} cái (ngưỡng báo {threshold}). Chị cân nhắc đặt thêm.",
+            db=db, summary=f"Còn {max(available, 0)} cái (ngưỡng báo {threshold}). Bấm «Đặt thêm» ở tab Tồn để soạn đơn nhập bù.",
             ref_type="inventory_items", ref_id=inv.id, dedupe_key=f"low-stock:{inv.id}", ai_generated=False,
         )  # fmt: skip
         n += 1

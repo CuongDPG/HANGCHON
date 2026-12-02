@@ -342,6 +342,7 @@ class PriceProposalView(PriceProposalOut):
 class POLineIn(BaseModel):
     candidate_id: uuid.UUID | None = None
     product_id: uuid.UUID | None = None
+    variant_id: uuid.UUID | None = None
     description: str = Field(min_length=1)
     source_url: str | None = None
     variant_spec: dict[str, Any] = Field(default_factory=dict)
@@ -409,6 +410,7 @@ class InboundLite(BaseModel):
 
 class PurchaseOrderView(PurchaseOrderOut):
     lines: list[PurchaseOrderLineOut]
+    source_order_ids: list[str] = Field(default_factory=list, description="Đơn khách đặt trước đã gom vào đơn nhập bù")
     supplier_name: str | None
     agent_name: str | None
     candidate_title: str | None
@@ -507,3 +509,36 @@ class MessageSentIn(BaseModel):
 class CostSheetView(CostSheetOut):
     candidate_title: str | None
     candidate_stage: str | None
+
+
+# ---- g8: nhập bù hàng giữ sẵn (bán liên tục) -------------------------------------------------------------------------
+
+
+class RestockOption(BaseModel):
+    """Một món (hoặc một phân loại) chọn được khi soạn đơn nhập bù."""
+
+    product_id: uuid.UUID
+    variant_id: uuid.UUID | None
+    name: str
+    available: int | None = Field(description="Còn bán được (None = chưa có tồn kho)")
+    low: bool = False
+
+
+class RestockSuggestion(BaseModel):
+    """Điền sẵn form «Đặt thêm»: nhà cung cấp suy từ đơn nhập trước / hồ sơ món, số lượng gợi ý, giá lần trước."""
+
+    product_id: uuid.UUID
+    variant_id: uuid.UUID | None
+    name: str
+    description: str
+    source_url: str | None
+    supplier_id: uuid.UUID | None
+    supplier_name: str | None
+    supplier_basis: str | None = Field(description="Vì sao gợi ý NCC này (đơn nhập trước / hồ sơ món)")
+    currency: str
+    unit_price_amount: Decimal
+    suggested_qty: int
+    qty_basis: str
+    available: int | None
+    sold_30d: int
+    last_po_code: str | None

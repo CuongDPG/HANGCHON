@@ -89,6 +89,12 @@ function PODetail({ po }: { po: PurchaseOrder }) {
         {po.ai_generated ? <LevelTag level="review" size="sm">AI soạn, chị duyệt</LevelTag> : null}
         {po.status === "pending_approval" ? <span className="text-[13px] text-ink-2">Đặt hàng luôn chờ chị duyệt.</span> : null}
       </div>
+      {po.source_order_ids?.length ? (
+        <p className="rounded-md bg-soft px-3 py-2 text-[14px]">
+          AI gom từ {po.source_order_ids.length} đơn khách đặt trước đã trả tiền.
+          {po.status === "draft" ? " Việc duyệt nằm ở «Chờ duyệt»; bấm «Gửi chị duyệt» ở đây cũng được." : ""}
+        </p>
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

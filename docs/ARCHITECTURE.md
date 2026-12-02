@@ -197,7 +197,7 @@ Module không gọi service của module khác. Bên phát gọi `await events.e
 | `order.refunded` | `order_id`, `amount_vnd`, `return_id?`, `payment_id?` | orders | finance (ghi giảm trừ), catalog (trả suất/tồn) |
 | `inventory.restocked` | `product_id`, `variant_id?` | catalog (tồn tăng: lô bổ sung về, chị nhập/điều chỉnh tồn) | orders (dành tồn cho dòng đặt trước cũ nhất trước — FIFO nguyên dòng; đơn đủ hàng → chờ giao + báo khách) |
 | `order.preorder_allocated` | `order_id` | orders (dòng đặt trước vừa được dành hàng, đổi sang `stock`) | catalog (tính lại `inventory_items.reserved`) |
-| `order.preorder_paid` | `order_id` | orders (đơn có dòng đặt trước được trả tiền) | — (lát vận hành: soạn đơn nhập bù) |
+| `order.preorder_paid` | `order_id` | orders (đơn có dòng đặt trước được trả tiền) | supply (gom vào đơn nhập bù nháp theo NCC, chờ chị duyệt) |
 | `inbound.arrived` | `inbound_shipment_id` | supply | orders (đơn chuyển sang chờ giao), catalog (lô bổ sung → nhập tồn; mọi lô của đợt đã về → đợt sang giao) |
 | `message.received` | `thread_id`, `message_id` | inbox | orders (hồ sơ khách cho người lạ; nhận ra ý định mua g6), crm (sổ khách), sourcing (nghe khách muốn gì, a6) |
 | `customer.contact_submitted` | `name`, `phone?`, `email?` | crm (sổ người dùng thử «Mời thử cùng»: khách tự để lại liên hệ) | orders (khớp hồ sơ khách theo số điện thoại rồi email, không có thì tạo; crm đọc lại theo liên hệ) |

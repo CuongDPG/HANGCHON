@@ -102,13 +102,13 @@ Từ lúc khách bấm đặt tới lúc nhận hàng.
 |---|---|---|---|---|
 | g1 | Gom đơn mọi kênh | AI tự làm | 1 | Đơn từ web, bình luận, tin nhắn về một danh sách. |
 | g2 | Khớp thanh toán | AI tự làm | 1 | Tự khớp khoản chuyển tới với đơn, báo khách ngay. |
-| g3 | Tổng hợp đợt để đặt nguồn | AI làm, chị duyệt | 1 | Hết đợt, AI cộng số lượng và soạn đơn đặt nhà cung cấp. Chị duyệt. |
+| g3 | Tổng hợp đợt để đặt nguồn | AI làm, chị duyệt | 1 | Hết đợt, AI cộng số lượng và soạn đơn đặt nhà cung cấp. Chị duyệt. Bán liên tục: khách trả tiền món đặt trước thì AI gom vào đơn nhập bù nháp theo nhà cung cấp, chị duyệt. |
 | g4 | Tạo vận đơn | AI tự làm | 1 | Chọn hãng theo phí và thời gian, in nhãn. |
 | g5 | Báo tin cho khách | AI tự làm | 1 | Tự nhắn các mốc: đã nhận đơn, hàng đang về, đang giao. |
 | g6 | Chốt đơn từ tin nhắn | AI làm, chị duyệt | 2 | AI nhận ra khách muốn mua, hỏi đủ thông tin, tạo đơn nháp. |
 | g7 | Đổi trả, hoàn tiền | Chị quyết | 2 | AI kiểm điều kiện, soạn phương án. Chị quyết. |
-| g8 | Tồn kho nhỏ | AI tự làm | 2 | Số lượng các món giữ sẵn, báo khi sắp hết. Hàng nhập về dành cho đơn đặt trước cũ nhất trước. |
-| g9 | Bán trên TikTok Shop, Shopee | AI tự làm | 3 | Đồng bộ sản phẩm và đơn khi được cấp quyền API. |
+| g8 | Tồn kho nhỏ | AI tự làm | 2 | Số lượng các món giữ sẵn, báo khi sắp hết; «Đặt thêm» soạn đơn nhập bù điền sẵn nhà cung cấp và số lượng gợi ý, chị duyệt. Hàng nhập về dành cho đơn đặt trước cũ nhất trước. |
+| g9 | Bán trên TikTok Shop, Shopee | AI tự làm | 3 | Đồng bộ sản phẩm và đơn khi được cấp quyền API; tồn tự đẩy lên sàn mỗi khi đổi để không bán trùng giữa các kênh. |
 
 ## Chăm khách và cộng đồng
 
