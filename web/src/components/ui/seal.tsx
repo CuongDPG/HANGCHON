@@ -12,7 +12,7 @@ type SealProps = {
 
 /**
  * Con dấu «ĐÃ CHỌN 1/24» — dấu hiệu nhận diện của Hàng Chọn, đi theo món hàng ở mọi nơi nó xuất hiện.
- * Vòng đôi (ngoài liền, trong nét đứt), màu đỏ son, xoay nhẹ như dấu đóng tay.
+ * Vòng đôi (ngoài liền, trong nét đứt), màu xanh ngọc, xoay nhẹ như dấu đóng tay.
  */
 export function Seal({ chosen, total, size = 56, className }: SealProps) {
   const hasRatio = chosen !== undefined && total !== undefined;
@@ -24,8 +24,8 @@ export function Seal({ chosen, total, size = 56, className }: SealProps) {
       title={label}
       style={{ width: size, height: size, fontSize: size }}
       className={cn(
-        "relative inline-grid shrink-0 -rotate-8 place-items-center rounded-full border-2 border-seal bg-surface text-center font-display leading-none text-seal",
-        "after:absolute after:inset-[0.06em] after:rounded-full after:border after:border-dashed after:border-seal/50",
+        "relative inline-grid shrink-0 -rotate-8 place-items-center rounded-full border-2 border-brand bg-surface text-center font-display leading-none text-brand",
+        "after:absolute after:inset-[0.06em] after:rounded-full after:border after:border-dashed after:border-brand/50",
         className,
       )}
     >

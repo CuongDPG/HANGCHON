@@ -23,8 +23,8 @@ export default function ShelfPage({ searchParams }: PageProps<"/">) {
       <aside className="flex items-center gap-4 rounded-md border border-line bg-surface p-4">
         <Seal size={56} />
         <p className="text-[14px] text-ink-2">
-          <span className="font-semibold text-ink">Con dấu ĐÃ CHỌN</span> nghĩa là mình đã mua về, dùng thật rồi mới giữ lại.
-          Bấm vào món để xem vì sao mình chọn.
+          <span className="font-semibold text-ink">Con dấu ĐÃ CHỌN</span> dành cho các sản phẩm đã được lựa chọn kỹ càng bởi Hàng Chọn,
+          bằng cả trái tim, như cho chính mình và người thân. Bấm vào món để xem vì sao mình chọn.
         </p>
       </aside>
     </div>
