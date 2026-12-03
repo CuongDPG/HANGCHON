@@ -30,6 +30,7 @@
   --hc-accent-wash: #e4e7f4;
   --hc-on-accent: #ffffff;
 
+  --hc-brand: #0b8473; /* xanh ngọc: logo */
   --hc-seal: #b83224;
   --hc-seal-wash: #f6e2de;
   --hc-review: #7e550b;
@@ -59,6 +60,7 @@
   --hc-accent-wash: #252c50;
   --hc-on-accent: #11142b;
 
+  --hc-brand: #45d0b6;
   --hc-seal: #f07264;
   --hc-seal-wash: #3f1e1a;
   --hc-review: #e2b45c;
@@ -87,7 +89,8 @@
     --hc-accent-hover: #b3bef2;
     --hc-accent-wash: #252c50;
     --hc-on-accent: #11142b;
-    --hc-seal: #f07264;
+    --hc-brand: #45d0b6;
+  --hc-seal: #f07264;
     --hc-seal-wash: #3f1e1a;
     --hc-review: #e2b45c;
     --hc-review-wash: #382c12;
@@ -132,6 +135,7 @@
   --color-accent-hover: var(--hc-accent-hover);
   --color-accent-wash: var(--hc-accent-wash);
   --color-on-accent: var(--hc-on-accent);
+  --color-brand: var(--hc-brand);
   --color-seal: var(--hc-seal);
   --color-seal-wash: var(--hc-seal-wash);
   --color-review: var(--hc-review);
