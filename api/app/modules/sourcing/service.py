@@ -247,7 +247,7 @@ def apply_parse(brief: SourcingBrief, parse: BriefParse, categories: dict[str, u
     }
     brief.keywords_vi = parse.keywords_vi or [parse.product_type]
     brief.keywords_translated = {"zh": parse.keywords_zh, "ja": parse.keywords_ja, "en": parse.keywords_en}
-    if parse.only_platforms:  # chị nói rõ «chỉ tìm trên …»
+    if parse.only_platforms and not platforms_manual(brief):  # chị nói «chỉ tìm trên …»; chip chị đã bấm thì giữ
         set_platforms(brief, list(parse.only_platforms))
     elif not platforms_manual(brief):
         brief.platforms = _platforms_for(list(parse.origins))
