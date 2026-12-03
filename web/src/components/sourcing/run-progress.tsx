@@ -45,7 +45,7 @@ export function RunProgress({ run, compact = false }: { run: SourcingRun; compac
       </p>
     );
   }
-  const sources = run.platforms?.length || run.progress?.total || 0;
+  const sources = (run.platforms?.length || run.progress?.total || 0) - (p.skipped?.length ?? 0);
   return (
     <p className="flex items-start gap-2 text-sm text-ink-2">
       <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-auto" aria-hidden />
@@ -55,6 +55,7 @@ export function RunProgress({ run, compact = false }: { run: SourcingRun; compac
           : p.note || "Xong"}
         {!compact && run.new_count > 0 && (run.kind === "brief_scan" || run.kind === "scheduled_scan") ? ` · ${run.new_count} món mới` : ""}
         {p.elsewhere_ids?.length ? ` · ${p.elsewhere_ids.length} món đã có ở đề khác` : ""}
+        {p.skipped?.length ? ` · bỏ qua ${p.skipped.join(", ")} (chưa kết nối ở Cài đặt → Nguồn hàng)` : ""}
       </span>
     </p>
   );

@@ -45,6 +45,7 @@ from app.modules.sourcing.schemas import (
     GalleryImage,
     ImportLinkIn,
     Offer,
+    PlatformOption,
     RankGuidance,
     ReinterpretIn,
     RunView,
@@ -127,9 +128,20 @@ async def list_briefs(
     return Paginated[BriefCard](**{**res.model_dump(exclude={"items"}), "items": await _cards(db, list(res.items))})
 
 
+@router.get("/platforms", response_model=list[PlatformOption])
+async def platform_options(_: CurrentUser) -> list[PlatformOption]:
+    """Các sàn chọn được ở «Tìm trên» (theo Săn hàng → Cài đặt → Nguồn hàng)."""
+    return [
+        PlatformOption(platform=p, label=service.platform_label(p), usable=service.platform_usable(p))
+        for p in service.SELECTABLE_PLATFORMS
+    ]
+
+
 @router.post("/briefs", response_model=BriefCard, status_code=status.HTTP_201_CREATED)
 async def create_brief(body: BriefIn, user: CurrentUser, db: DbSession) -> BriefCard:
-    brief = await service.create_brief(db, body.text, input_mode=body.input_mode, user_id=user.id)
+    brief = await service.create_brief(
+        db, body.text, input_mode=body.input_mode, user_id=user.id, platforms=body.platforms
+    )
     await db.flush()
     await db.refresh(brief)
     return (await _cards(db, [brief]))[0]

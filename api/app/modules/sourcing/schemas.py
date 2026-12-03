@@ -189,6 +189,17 @@ class DemandMentionOut(ORM):
 class BriefIn(BaseModel):
     text: str = Field(min_length=3, max_length=2000, description="Lời chị gõ hoặc nói")
     input_mode: BriefInputMode = BriefInputMode.TEXT
+    platforms: list[SourcePlatform] | None = Field(
+        default=None, description="Chỉ tìm trên các sàn này (chị tự chọn); bỏ trống = tự động theo xuất xứ"
+    )
+
+
+class PlatformOption(BaseModel):
+    """Một sàn ở hàng chip «Tìm trên»."""
+
+    platform: SourcePlatform
+    label: str
+    usable: bool = Field(description="Tìm được ngay (giả lập, AI tìm trên web, hoặc dịch vụ đã đủ khoá)")
 
 
 class ReinterpretIn(BaseModel):
@@ -216,7 +227,8 @@ class BriefPatch(BaseModel):
     filters: BriefFilters | None = None
     keywords_vi: list[str] | None = None
     keywords_translated: dict[str, list[str]] | None = None
-    platforms: list[SourcePlatform] | None = None
+    platforms: list[SourcePlatform] | None = Field(default=None, description="Chị tự chọn sàn (ít nhất một)")
+    platforms_auto: bool | None = Field(default=None, description="true = về «Tự động» (tính lại theo xuất xứ)")
     target_landed_cost_max_vnd: int | None = Field(default=None, ge=0)
     price_max_vnd: int | None = Field(default=None, ge=0)
     clear_landed_cost: bool = False

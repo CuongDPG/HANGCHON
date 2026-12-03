@@ -2,7 +2,7 @@
 
 import { CalendarClock, ChevronRight, Search } from "lucide-react";
 import { Badge, CardLink, DateTime, EmptyState, SectionLabel, SkeletonList } from "@/components/ui";
-import { useBriefs, type Brief, type BriefStatus } from "@/lib/api/sourcing";
+import { platformLabel, useBriefs, type Brief, type BriefStatus } from "@/lib/api/sourcing";
 import { RunProgress } from "./run-progress";
 
 export const BRIEF_STATUS: Record<BriefStatus, { label: string; tone: "warning" | "accent" | "neutral" | "success" | "outline" }> = {
@@ -27,6 +27,7 @@ function BriefItem({ b }: { b: Brief }) {
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
         <Badge tone={st.tone}>{st.label}</Badge>
         {b.candidate_count ? <span>{b.candidate_count} ứng viên</span> : null}
+        {b.filters.platforms_manual && b.platforms.length ? <span>Chỉ trên {b.platforms.map(platformLabel).join(", ")}</span> : null}
         {b.is_scheduled ? (
           <span className="inline-flex items-center gap-1">
             <CalendarClock className="size-3.5" aria-hidden />
