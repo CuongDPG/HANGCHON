@@ -42,6 +42,9 @@ ai.task(
         "- Tiền: «300k», «300 nghìn», «3 trăm» = 300000 VND. Câu «dưới X» mặc định là giá VỐN VỀ TAY "
         "(`landed_cost_max_vnd`), trừ khi chị nói rõ là giá bán.\n"
         "- `origins`: cn (Trung Quốc, xưởng, 1688, Taobao), jp (Nhật), kr (Hàn). Chị không nói thì để trống.\n"
+        "- `only_platforms`: CHỈ điền khi chị giới hạn sàn («chỉ tìm trên 1688», «săn trên Rakuten thôi»): "
+        "1688, taobao, tmall, pinduoduo, alibaba (Alibaba.com), rakuten, amazon_jp (Amazon Nhật). "
+        "Chị chỉ nhắc xuất xứ hay nhắc tên sàn mà không giới hạn thì để trống.\n"
         "- «đánh giá tốt» ≈ min_rating 4.7; chị nói số sao thì lấy đúng số đó.\n"
         "- Từ khoá tiếng Trung/Nhật viết như người bán trên 1688/Taobao/Rakuten thật sự đặt tên sản phẩm, "
         "3–5 từ khoá mỗi thứ tiếng, không dịch máy từng chữ.\n"
@@ -175,6 +178,35 @@ def _product_phrase(text: str, t: vocab.ItemType | None) -> str:
     return " ".join(phrase.split()[:6]) or (t.vi if t else "món hàng")
 
 
+_PLATFORM_NAMES = (
+    ("amazon nhật", "amazon_jp"),
+    ("amazon", "amazon_jp"),
+    ("alibaba.com", "alibaba"),
+    ("1688", "1688"),
+    ("taobao", "taobao"),
+    ("tmall", "tmall"),
+    ("pinduoduo", "pinduoduo"),
+    ("alibaba", "alibaba"),
+    ("rakuten", "rakuten"),
+)
+
+
+def _only_platforms(lower: str) -> list:
+    """«chỉ tìm trên 1688 và Rakuten», «săn trên Taobao thôi» → các sàn được nêu tên."""
+    m = re.search(r"chỉ (?:tìm |săn |lấy )?(?:trên|ở|bên) ([^,.;]+)", lower) or re.search(
+        r"(?:trên|ở|bên) ([^,.;]+?) thôi", lower
+    )
+    if not m:
+        return []
+    part, out = m.group(1), []
+    for name, key in _PLATFORM_NAMES:
+        if name in part:
+            part = part.replace(name, " ")
+            if key not in out:
+                out.append(key)
+    return out
+
+
 @ai.fake("sourcing.parse_brief")
 def _fake_parse(inp: ParseBriefIn) -> BriefParse:
     text = inp.text.strip()
@@ -238,6 +270,7 @@ def _fake_parse(inp: ParseBriefIn) -> BriefParse:
         landed_cost_max_vnd=None if is_sale_price else money,
         price_max_vnd=money if is_sale_price else None,
         origins=origins,
+        only_platforms=_only_platforms(lower),
         min_rating=rating,
         keywords_vi=[product],
         keywords_zh=zh[:4],

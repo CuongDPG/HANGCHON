@@ -212,6 +212,11 @@ async def _demand_brief(ctx: control.ActionContext) -> control.HandlerResult:
 
 class NewBriefParams(BaseModel):
     text: str = Field(description="Tiêu chí tìm hàng, nguyên văn lời chị")
+    platforms: list[str] | None = Field(
+        default=None,
+        description="Chỉ tìm trên các sàn này, tên như chị nói: 1688, Taobao, Tmall, Pinduoduo, Alibaba.com, "
+        "Rakuten, Amazon Nhật. Bỏ trống = tự chọn sàn theo xuất xứ.",
+    )
 
 
 @control.intent(
@@ -223,9 +228,14 @@ class NewBriefParams(BaseModel):
 )
 async def _new_brief(ctx: control.CommandContext, params: NewBriefParams | None) -> control.CommandResult:
     text = (params.text if params else "") or ctx.text
-    brief = await service.create_brief(ctx.db, text, user_id=ctx.user.id if ctx.user else None)
+    names = (params.platforms if params else None) or []
+    found = [p for p in (service.platform_from_name(n) for n in names) if p]
+    unknown = [n for n in names if service.platform_from_name(n) is None]
+    brief = await service.create_brief(ctx.db, text, user_id=ctx.user.id if ctx.user else None, platforms=found or None)
+    where = f" Chỉ tìm trên {', '.join(service.platform_label(p) for p in brief.platforms)}." if found else ""
+    miss = f" Em chưa nhận ra sàn «{', '.join(unknown)}»." if unknown else ""
     return control.CommandResult(
-        message=f"Em đã ghi đề «{brief.title}». {brief.interpretation or ''} Chị xem lại rồi bấm Tìm nhé.".strip(),
+        message=f"Em đã ghi đề «{brief.title}». {brief.interpretation or ''}{where}{miss} Chị xem lại rồi bấm Tìm nhé.".strip(),
         href=f"/desk/san-hang/de/{brief.id}",
         data={"brief_id": str(brief.id)},
     )

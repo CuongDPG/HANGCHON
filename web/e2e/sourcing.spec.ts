@@ -104,3 +104,42 @@ test("nguyên tắc của chị hạ hạng ứng viên khi săn hàng, có ghi 
     await page.request.delete(`/api/desk/selection/principles/${principleId}`);
   }
 });
+
+test("«Tìm trên»: chọn sàn khi ra đề, bật/tắt chip trên trang đề, về Tự động", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page);
+  await page.goto("/desk/san-hang");
+  await page.getByLabel("Chị muốn tìm gì?").fill("Tìm hộp cơm inox giữ nhiệt hàng Nhật đánh giá tốt");
+  await page.getByRole("button", { name: "Tìm trên: Tự động" }).click();
+  const pick = page.getByRole("group", { name: "Tìm trên" });
+  await expect(pick.getByRole("button", { name: "Tự động" })).toHaveAttribute("aria-pressed", "true");
+  await pick.getByRole("button", { name: "1688", exact: true }).click();
+  await expect(pick.getByRole("button", { name: "Tự động" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "AI đọc đề" }).click();
+
+  await expect(page).toHaveURL(/\/desk\/san-hang\/de\//);
+  const briefId = page.url().split("/de/")[1];
+  const row = page.getByRole("main").getByRole("group", { name: "Tìm trên" });
+  // AI hiểu «hàng Nhật» nhưng sàn giữ theo chị chọn
+  await expect(row.getByRole("button", { name: "1688", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(row.getByRole("button", { name: "Rakuten", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(row.getByRole("button", { name: "Tự động" })).toHaveAttribute("aria-pressed", "false");
+
+  await row.getByRole("button", { name: "Rakuten", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Rakuten", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/desk/sourcing/briefs/${briefId}`)).json()).platforms)
+    .toEqual(["1688", "rakuten"]);
+  // còn một sàn thì không bỏ được
+  await row.getByRole("button", { name: "1688", exact: true }).click();
+  await row.getByRole("button", { name: "Rakuten", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Rakuten", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await row.getByRole("button", { name: "Tự động" }).click();
+  await expect(row.getByRole("button", { name: "Tự động" })).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/desk/sourcing/briefs/${briefId}`)).json()).platforms)
+    .toEqual(["rakuten", "amazon_jp"]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

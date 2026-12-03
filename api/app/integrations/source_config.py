@@ -309,6 +309,12 @@ def route(platform: SourcePlatform) -> str:
     return db_route(platform) or env_route(platform)
 
 
+def usable(platform: SourcePlatform) -> bool:
+    """Sàn tìm được ngay: đi giả lập / AI tìm trên web, hoặc dịch vụ của sàn đã có đủ khoá («chưa kết nối» = không)."""
+    acc = account_of_driver(route(platform))
+    return acc is None or ready(acc.account)
+
+
 def general() -> str:
     """Việc không gắn với một sàn (xu hướng, giá sàn Việt Nam, link trang lạ): có sàn nào chạy thật thì AI tìm trên web."""
     if _snap.routes:

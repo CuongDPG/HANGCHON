@@ -23,6 +23,8 @@ export type BriefFilters = {
   min_reviews?: number | null;
   unclear?: string[];
   trend_signal_id?: string | null;
+  /** Chị tự chọn sàn ở «Tìm trên» (AI hiểu lại đề không đổi); không có = Tự động theo xuất xứ. */
+  platforms_manual?: boolean;
 };
 
 export type RunProgress = {
@@ -34,6 +36,8 @@ export type RunProgress = {
   elsewhere_ids?: string[];
   brief_id?: string;
   approval_item_id?: string;
+  /** Sàn bị bỏ qua vì chưa kết nối (Cài đặt → Nguồn hàng). */
+  skipped?: string[];
 };
 
 export type SourcingRun = {
@@ -207,7 +211,12 @@ export type BriefPatch = Partial<{
   schedule_interval_days: number;
   alert_min_score: number;
   status: BriefStatus;
+  platforms: string[];
+  platforms_auto: boolean;
 }>;
+
+/** Một sàn ở hàng chip «Tìm trên»: `usable` = tìm được ngay (giả lập, AI tìm trên web, hoặc dịch vụ đã đủ khoá). */
+export type PlatformOption = { platform: string; label: string; usable: boolean };
 
 export const PLATFORM_LABELS: Record<string, string> = {
   "1688": "1688",
@@ -241,6 +250,7 @@ export const sourcingKeys = {
   gallery: (id: string) => ["sourcing", "candidate", id, "gallery"] as const,
   trends: ["sourcing", "trends"] as const,
   demand: ["sourcing", "demand"] as const,
+  platforms: ["sourcing", "platforms"] as const,
 };
 
 export const isRunActive = (r?: SourcingRun | null) => !!r && (r.status === "queued" || r.status === "running");
@@ -306,10 +316,15 @@ function useInvalidate() {
   return () => qc.invalidateQueries({ queryKey: sourcingKeys.all });
 }
 
+/** Các sàn chọn được ở «Tìm trên» (theo Săn hàng → Cài đặt → Nguồn hàng). */
+export function usePlatformOptions() {
+  return useQuery({ queryKey: sourcingKeys.platforms, queryFn: () => api.get<PlatformOption[]>(`${BASE}/platforms`), staleTime: 60_000 });
+}
+
 export function useCreateBrief() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: { text: string; input_mode?: "text" | "voice" }) => api.post<Brief>(`${BASE}/briefs`, body),
+    mutationFn: (body: { text: string; input_mode?: "text" | "voice"; platforms?: string[] }) => api.post<Brief>(`${BASE}/briefs`, body),
     onSuccess: invalidate,
   });
 }
@@ -320,6 +335,30 @@ export function usePatchBrief(id: string) {
     mutationFn: (body: BriefPatch) => api.patch<Brief>(`${BASE}/briefs/${id}`, body),
     onSuccess: (b) => {
       qc.setQueryData(sourcingKeys.brief(id), b);
+      qc.invalidateQueries({ queryKey: sourcingKeys.briefs() });
+    },
+  });
+}
+
+/** «Tìm trên»: đổi sàn ngay trên màn (lạc quan), lỗi thì trả lại như cũ. `null` = về Tự động. */
+export function useSetBriefPlatforms(id: string) {
+  const qc = useQueryClient();
+  const key = sourcingKeys.brief(id);
+  return useMutation({
+    mutationFn: (platforms: string[] | null) =>
+      api.patch<Brief>(`${BASE}/briefs/${id}`, platforms ? { platforms } : { platforms_auto: true }),
+    onMutate: async (platforms) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<Brief>(key);
+      if (prev && platforms)
+        qc.setQueryData<Brief>(key, { ...prev, platforms, filters: { ...prev.filters, platforms_manual: true } });
+      return { prev };
+    },
+    onError: (_e, _p, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+    },
+    onSuccess: (b) => {
+      qc.setQueryData(key, b);
       qc.invalidateQueries({ queryKey: sourcingKeys.briefs() });
     },
   });

@@ -31,6 +31,7 @@ import {
   usePatchBrief,
   useReinterpret,
   useRunBrief,
+  useSetBriefPlatforms,
   type Brief,
   type BriefPatch,
 } from "@/lib/api/sourcing";
@@ -39,6 +40,7 @@ import { CandidateRow } from "./candidate-row";
 import { CriteriaChips } from "./criteria-chips";
 import { CriteriaSheet, type CriteriaField } from "./criteria-sheet";
 import { LinkSheet } from "./link-sheet";
+import { PlatformChips } from "./platform-chips";
 import { RunProgress } from "./run-progress";
 import { useSpeech } from "./use-speech";
 
@@ -112,6 +114,7 @@ export function BriefScreen({ id }: { id: string }) {
   const running = isRunActive(brief?.last_run);
   const candidates = useBriefCandidates(id, !!brief && !running, `${brief?.last_run?.id ?? ""}:${brief?.last_run?.status ?? ""}`);
   const patch = usePatchBrief(id);
+  const setPlatforms = useSetBriefPlatforms(id);
   const run = useRunBrief(id);
   const compare = useCreateComparison();
   const comparisons = useComparisons(id);
@@ -195,6 +198,11 @@ export function BriefScreen({ id }: { id: string }) {
         ) : (
           <p className="text-sm text-review">AI đã đọc đề, phần hiểu đề đang chờ chị duyệt ở mục Chờ duyệt.</p>
         )}
+        <PlatformChips
+          value={brief.platforms}
+          manual={!!brief.filters.platforms_manual}
+          onChange={(p) => setPlatforms.mutate(p, { onError: notifyError })}
+        />
         {unclear.length && brief.status === "draft" ? (
           <ul className="flex flex-col gap-1">
             {unclear.map((u) => (

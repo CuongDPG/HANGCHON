@@ -4,9 +4,10 @@ import { Camera, Link2, Mic, Sparkles, Square } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button, Card, Chip, Textarea, notifyError } from "@/components/ui";
-import { useCreateBrief } from "@/lib/api/sourcing";
+import { platformLabel, useCreateBrief } from "@/lib/api/sourcing";
 import { ImageSheet } from "./image-sheet";
 import { LinkSheet } from "./link-sheet";
+import { PlatformChips } from "./platform-chips";
 import { useSpeech } from "./use-speech";
 
 const EXAMPLE =
@@ -18,6 +19,8 @@ export function BriefComposer() {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"text" | "voice">("text");
   const [sheet, setSheet] = useState<"link" | "image" | null>(null);
+  const [platforms, setPlatforms] = useState<string[] | null>(null); // null = Tự động
+  const [pickPlatforms, setPickPlatforms] = useState(false);
   const base = useRef("");
   const create = useCreateBrief();
   const speech = useSpeech((heard) => {
@@ -34,7 +37,7 @@ export function BriefComposer() {
   function submit() {
     if (speech.listening) speech.stop();
     create.mutate(
-      { text: text.trim(), input_mode: mode },
+      { text: text.trim(), input_mode: mode, ...(platforms ? { platforms } : {}) },
       { onSuccess: (b) => router.push(`/desk/san-hang/de/${b.id}`), onError: notifyError },
     );
   }
@@ -80,11 +83,21 @@ export function BriefComposer() {
           AI đọc đề
         </Button>
       </div>
-      {!text ? (
-        <button type="button" className="self-start text-left text-[13px] text-ink-3 underline underline-offset-2" onClick={() => setText(EXAMPLE)}>
-          Dùng đề mẫu
-        </button>
+      {pickPlatforms ? (
+        <PlatformChips value={platforms ?? []} manual={!!platforms} onChange={setPlatforms} />
       ) : null}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {!pickPlatforms ? (
+          <button type="button" className="text-left text-[13px] text-ink-3 underline underline-offset-2" onClick={() => setPickPlatforms(true)}>
+            Tìm trên: {platforms ? platforms.map(platformLabel).join(", ") : "Tự động"}
+          </button>
+        ) : null}
+        {!text ? (
+          <button type="button" className="text-left text-[13px] text-ink-3 underline underline-offset-2" onClick={() => setText(EXAMPLE)}>
+            Dùng đề mẫu
+          </button>
+        ) : null}
+      </div>
       <LinkSheet open={sheet === "link"} onClose={() => setSheet(null)} />
       <ImageSheet open={sheet === "image"} onClose={() => setSheet(null)} />
     </Card>

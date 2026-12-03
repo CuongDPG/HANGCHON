@@ -28,7 +28,7 @@ from app.core.enums import Channel, Language, SourcePlatform
 from app.core.errors import BadRequest, Conflict, NotFound
 from app.core.money import format_vnd
 from app.core.timeutil import local_today, now_utc
-from app.integrations import IntegrationError, IntegrationNotConfigured, get_driver
+from app.integrations import IntegrationError, IntegrationNotConfigured, get_driver, source_config
 from app.integrations.sources import SourceItem, SourceProduct, SourceQuery, SourcesDriver
 from app.modules.sourcing import guidance, imagehash, vocab
 from app.modules.sourcing.ai_io import (
@@ -177,18 +177,61 @@ async def _set_progress(db: AsyncSession, run: SourcingRun, **fields: Any) -> No
 # ---- a1: ra đề bằng lời ------------------------------------------------------------------------------------------
 
 
+# «Tìm trên»: sàn chị chọn được cho từng đề (các sàn có thẻ ở Săn hàng → Cài đặt → Nguồn hàng)
+SELECTABLE_PLATFORMS = list(source_config.PLATFORMS)
+MANUAL_KEY = "platforms_manual"  # filters[MANUAL_KEY] = True: chị tự chọn sàn, AI hiểu lại đề không đổi
+
+
+def platform_usable(p: SourcePlatform | str) -> bool:
+    try:
+        return source_config.usable(SourcePlatform(p))
+    except ValueError:
+        return False
+
+
+def platform_from_name(name: str) -> SourcePlatform | None:
+    """«1688», «Rakuten», «amazon nhật», «taobao»… → sàn chọn được ở «Tìm trên»; không nhận ra thì None."""
+    key = vocab.plain(name).strip().lower()
+    for p in SELECTABLE_PLATFORMS:
+        if key in (p.value, vocab.plain(platform_label(p)).lower(), p.value.replace("_", " ")):
+            return p
+    return {"amazon": SourcePlatform.AMAZON_JP, "amazon japan": SourcePlatform.AMAZON_JP}.get(key)
+
+
+def platforms_manual(brief: SourcingBrief) -> bool:
+    return bool((brief.filters or {}).get(MANUAL_KEY))
+
+
 def _platforms_for(origins: list[str]) -> list[str]:
+    """Tự động: sàn theo xuất xứ, bỏ sàn chưa kết nối (không còn sàn nào thì giữ nguyên để lượt tìm báo bỏ qua)."""
     out: list[SourcePlatform] = []
     for o in origins:
         out += [p for p in ORIGIN_PLATFORMS.get(o, []) if p not in out]
-    return [p.value for p in (out or DEFAULT_PLATFORMS)]
+    out = out or DEFAULT_PLATFORMS
+    usable = [p for p in out if source_config.usable(p)] or [p for p in DEFAULT_PLATFORMS if source_config.usable(p)]
+    return [p.value for p in (usable or out)]
+
+
+def set_platforms(brief: SourcingBrief, platforms: list[SourcePlatform | str] | None) -> None:
+    """`None` = về «Tự động» (tính lại theo xuất xứ); danh sách = chị tự chọn (giữ qua các lần AI hiểu lại đề)."""
+    filters = dict(brief.filters or {})
+    if platforms is None:
+        filters.pop(MANUAL_KEY, None)
+        brief.filters = filters
+        brief.platforms = _platforms_for(list(filters.get("origins") or []))
+        return
+    chosen = list(dict.fromkeys(SourcePlatform(p).value for p in platforms))
+    if not chosen:
+        raise BadRequest("Chị chọn ít nhất một sàn để tìm.")
+    brief.filters = {**filters, MANUAL_KEY: True}
+    brief.platforms = chosen
 
 
 def apply_parse(brief: SourcingBrief, parse: BriefParse, categories: dict[str, uuid.UUID]) -> None:
     """Ghi cách AI hiểu đề vào đề (dùng trong handler `sourcing.interpret_brief`)."""
     brief.title = parse.title[:200] or brief.title
     brief.interpretation = parse.interpretation
-    keep = {k: v for k, v in (brief.filters or {}).items() if k == "trend_signal_id"}
+    keep = {k: v for k, v in (brief.filters or {}).items() if k in ("trend_signal_id", MANUAL_KEY)}
     brief.filters = {
         **keep,
         "product_type": parse.product_type,
@@ -204,7 +247,10 @@ def apply_parse(brief: SourcingBrief, parse: BriefParse, categories: dict[str, u
     }
     brief.keywords_vi = parse.keywords_vi or [parse.product_type]
     brief.keywords_translated = {"zh": parse.keywords_zh, "ja": parse.keywords_ja, "en": parse.keywords_en}
-    brief.platforms = _platforms_for(list(parse.origins))
+    if parse.only_platforms:  # chị nói rõ «chỉ tìm trên …»
+        set_platforms(brief, list(parse.only_platforms))
+    elif not platforms_manual(brief):
+        brief.platforms = _platforms_for(list(parse.origins))
     brief.target_landed_cost_max_vnd = parse.landed_cost_max_vnd
     brief.price_max_vnd = parse.price_max_vnd
     brief.category_id = categories.get(parse.category or "") or brief.category_id
@@ -241,6 +287,7 @@ async def create_brief(
     demand_signal_id: uuid.UUID | None = None,
     find_request_id: uuid.UUID | None = None,
     filters: dict[str, Any] | None = None,
+    platforms: list[SourcePlatform | str] | None = None,
 ) -> SourcingBrief:
     text = text.strip()
     brief = SourcingBrief(
@@ -253,6 +300,8 @@ async def create_brief(
         find_request_id=find_request_id,
         filters=filters or {},
     )
+    if platforms:
+        set_platforms(brief, platforms)
     db.add(brief)
     await db.flush()
     await interpret(db, brief, text)
@@ -282,14 +331,16 @@ def apply_patch(brief: SourcingBrief, patch: Any) -> None:
         brief.title = data["title"]
     if patch.filters is not None:
         brief.filters = {**(brief.filters or {}), **patch.filters.model_dump(exclude_unset=True)}
-        if "origins" in patch.filters.model_fields_set and patch.platforms is None:
+        if "origins" in patch.filters.model_fields_set and patch.platforms is None and not platforms_manual(brief):
             brief.platforms = _platforms_for(list(patch.filters.origins))
     if patch.keywords_vi is not None:
         brief.keywords_vi = [k.strip() for k in patch.keywords_vi if k.strip()]
     if patch.keywords_translated is not None:
         brief.keywords_translated = {**(brief.keywords_translated or {}), **patch.keywords_translated}
     if patch.platforms is not None:
-        brief.platforms = [p.value for p in patch.platforms]
+        set_platforms(brief, list(patch.platforms))
+    elif patch.platforms_auto:
+        set_platforms(brief, None)
     if "target_landed_cost_max_vnd" in data:
         brief.target_landed_cost_max_vnd = data["target_landed_cost_max_vnd"]
     if patch.clear_landed_cost:
@@ -359,8 +410,8 @@ async def start_scan(db: AsyncSession, brief: SourcingBrief, kind: RunKind = Run
     if brief.status in (BriefStatus.DRAFT, BriefStatus.PAUSED):
         brief.status = BriefStatus.ACTIVE
         brief.confirmed_at = brief.confirmed_at or now_utc()
-    if not brief.platforms:
-        brief.platforms = [p.value for p in DEFAULT_PLATFORMS]
+    if not platforms_manual(brief):  # Tự động: tính lại theo xuất xứ với cài đặt nguồn hàng hiện tại
+        brief.platforms = _platforms_for(list((brief.filters or {}).get("origins") or []))
     return await start_run(db, kind, brief=brief)
 
 
@@ -578,12 +629,20 @@ async def attach_image_hashes(results: list[dict[str, Any]]) -> None:
 
 async def _search_all(
     db: AsyncSession, run: SourcingRun, brief: SourcingBrief, rates: dict[str, Any]
-) -> tuple[list[SourceItem], list[str]]:
+) -> tuple[list[SourceItem], list[str], list[str]]:
+    """Quét từng sàn; sàn chưa kết nối (chị chọn tay rồi đổi cài đặt) thì bỏ qua và ghi tên vào `skipped`."""
     platforms = [SourcePlatform(p) for p in (run.platforms or brief.platforms or [])] or DEFAULT_PLATFORMS
     found: dict[str, SourceItem] = {}
     errors: list[str] = []
+    skipped: list[str] = []
     for i, p in enumerate(platforms):
         label, currency, _ = PLATFORMS.get(p, (p.value, "USD", "en"))
+        if not source_config.usable(p):
+            skipped.append(label)
+            await _set_progress(
+                db, run, step="search", done=i + 1, total=len(platforms), note=f"Bỏ qua {label}: chưa kết nối"
+            )
+            continue
         ceiling = (
             source_price_ceiling(int(brief.target_landed_cost_max_vnd * 1.1), currency, rates)
             if brief.target_landed_cost_max_vnd and currency != "VND"
@@ -606,7 +665,9 @@ async def _search_all(
         await _set_progress(
             db, run, step="search", done=i + 1, total=len(platforms), note=f"Đã quét {label}: {len(items)} món"
         )
-    return list(found.values()), errors
+    if skipped:
+        await _set_progress(db, run, skipped=skipped)
+    return list(found.values()), errors, skipped
 
 
 async def _save(
@@ -634,8 +695,14 @@ async def _save(
     )
 
 
-async def _finish(db: AsyncSession, run: SourcingRun, out: control.ProposeOutcome, errors: list[str]) -> None:
-    note_err = (" · Lỗi: " + "; ".join(errors)) if errors else ""
+def _skip_note(skipped: list[str] | None) -> str:
+    return f" · Bỏ qua {', '.join(skipped)} (chưa kết nối ở Cài đặt → Nguồn hàng)" if skipped else ""
+
+
+async def _finish(
+    db: AsyncSession, run: SourcingRun, out: control.ProposeOutcome, errors: list[str], skipped: list[str] | None = None
+) -> None:
+    note_err = ((" · Lỗi: " + "; ".join(errors)) if errors else "") + _skip_note(skipped)
     if out.status == "applied":
         result = out.result or {}
         run.status = RunStatus.SUCCEEDED
@@ -687,7 +754,7 @@ async def execute_scan(db: AsyncSession, run_id: uuid.UUID) -> SourcingRun:
     await _set_progress(db, run, step="search", done=0, total=len(run.platforms or []), note="Bắt đầu quét")
     try:
         rates = await fx_rates(db)
-        items, errors = await _search_all(db, run, brief, rates)
+        items, errors, skipped = await _search_all(db, run, brief, rates)
         run.found_count = len(items)
         await _set_progress(db, run, step="rank", note=f"AI đang đọc {len(items)} món")
         if not items:
@@ -696,7 +763,10 @@ async def execute_scan(db: AsyncSession, run_id: uuid.UUID) -> SourcingRun:
             run.finished_at = now_utc()
             brief.last_run_at = now_utc()
             await _set_progress(
-                db, run, step="done", note="Không tìm thấy món nào." + ("" if not errors else " Nguồn lỗi.")
+                db,
+                run,
+                step="done",
+                note="Không tìm thấy món nào." + ("" if not errors else " Nguồn lỗi.") + _skip_note(skipped),
             )
             return run
         ranked, ai_run_id, srcs = await _rank(_rank_brief(brief), items, rates)
@@ -710,7 +780,7 @@ async def execute_scan(db: AsyncSession, run_id: uuid.UUID) -> SourcingRun:
         brief.last_run_at = now_utc()
         if run.kind == RunKind.SCHEDULED_SCAN:
             brief.next_run_at = now_utc() + timedelta(days=brief.schedule_interval_days or DEFAULT_INTERVAL_DAYS)
-        await _finish(db, run, out, errors)
+        await _finish(db, run, out, errors, skipped)
         if run.kind == RunKind.SCHEDULED_SCAN and out.status == "applied":
             await _alert_new(db, brief, (out.result or {}).get("new_ids", []))
             await db.commit()
@@ -1119,7 +1189,7 @@ async def execute_image_search(db: AsyncSession, run_id: uuid.UUID) -> SourcingR
             filters={"product_type": d.product_type, "materials": d.materials, "image_key": run.input["storage_key"]},
             keywords_vi=d.keywords_vi or [d.product_type],
             keywords_translated={"zh": d.keywords_zh, "ja": d.keywords_ja, "en": d.keywords_en},
-            platforms=[p.value for p in DEFAULT_PLATFORMS],
+            platforms=_platforms_for([]),
             category_id=cats.get(t.category) if t else None,
             created_by_id=uuid.UUID(run.input["user_id"]) if run.input.get("user_id") else None,
             ai_run_id=res.run_id,
@@ -1138,7 +1208,7 @@ async def execute_image_search(db: AsyncSession, run_id: uuid.UUID) -> SourcingR
                 found.setdefault(_ref(it), it)
         except (IntegrationError, IntegrationNotConfigured) as e:
             errors.append(f"Tìm bằng ảnh: {e.message}")
-        items, errs = await _search_all(db, run, brief, rates)
+        items, errs, skipped = await _search_all(db, run, brief, rates)
         errors += errs
         for it in items:
             found.setdefault(_ref(it), it)
@@ -1152,7 +1222,7 @@ async def execute_image_search(db: AsyncSession, run_id: uuid.UUID) -> SourcingR
         out = await _save(db, run, brief, results, ai_run_id=rank_run, sources_=srcs)
         run.finished_at = now_utc()
         brief.last_run_at = now_utc()
-        await _finish(db, run, out, errors)
+        await _finish(db, run, out, errors, skipped)
     except ai.AIError as e:
         await _fail(db, run, e.message)
     return run

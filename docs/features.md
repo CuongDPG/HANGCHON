@@ -13,7 +13,7 @@ Tìm sản phẩm theo đúng ý chị, từ nhiều nguồn, bằng nhiều th�
 | a1 | Ra đề bằng lời | Chị quyết | 1 | Chị nói hoặc gõ tiêu chí như đang dặn một người giúp việc. AI chuyển thành bộ lọc và cho chị xem nó hiểu thế nào. |
 | a2 | Dán link, lấy hồ sơ | AI tự làm | 1 | Dán link một sản phẩm bất kỳ. AI lấy giá, ảnh, thông số, đánh giá và dịch sang tiếng Việt. |
 | a3 | Tìm bằng ảnh | AI tự làm | 1 | Chị chụp một món thấy ngoài đời hoặc trên mạng. AI tìm đúng mẫu và các xưởng bán cùng mẫu. |
-| a4 | Quét nhiều nguồn | AI tự làm | 1 | AI tìm trên 1688, Taobao, Rakuten, Amazon Nhật bằng từ khoá đã dịch, gom về một danh sách ứng viên. |
+| a4 | Quét nhiều nguồn | AI tự làm | 1 | AI tìm trên 1688, Taobao, Rakuten, Amazon Nhật bằng từ khoá đã dịch, gom về một danh sách ứng viên. Mặc định AI chọn sàn theo xuất xứ chị dặn (chỉ các sàn đã kết nối); hàng chip «Tìm trên» ở trang đề (và lúc ra đề) cho chị chọn nhanh chỉ tìm trên vài sàn, vd chỉ 1688 hoặc chỉ Rakuten. |
 | a5 | Radar xu hướng | AI tự làm | 2 | Mỗi sáng AI báo vài món đang lên ở Tiểu Hồng Thư, @cosme, TikTok Shop Việt Nam, kèm lý do đáng xem. |
 | a6 | Nghe khách muốn gì | AI tự làm | 2 | AI gom câu hỏi và lời nhờ tìm của khách thành danh sách nhu cầu, xếp theo số người hỏi. |
 | a7 | Săn theo lịch | AI tự làm | 3 | Đề tìm kiếm đã lưu chạy lại hằng tuần, chỉ báo khi có ứng viên mới đạt ngưỡng. |

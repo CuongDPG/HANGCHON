@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 from app.ai.schema import OptStr
 
 Origin = Literal["cn", "jp", "kr", "other"]
+# các sàn chị chọn được ở «Tìm trên» (giá trị `SourcePlatform`, khớp `source_config.PLATFORMS`)
+PlatformKey = Literal["1688", "taobao", "tmall", "pinduoduo", "alibaba", "rakuten", "amazon_jp"]
 
 
 # ---- a1: ra đề bằng lời ------------------------------------------------------------------------------------------
@@ -32,6 +34,9 @@ class BriefParse(BaseModel):
     landed_cost_max_vnd: int | None = Field(default=None, description="Trần giá vốn về tay (VND), nếu chị nói")
     price_max_vnd: int | None = Field(default=None, description="Giá bán dự kiến tối đa ở VN (VND), nếu chị nói")
     origins: list[Origin] = Field(default_factory=list, description="Xuất xứ ưu tiên")
+    only_platforms: list[PlatformKey] = Field(
+        default_factory=list, description="Chỉ khi chị nói rõ chỉ tìm trên sàn nào; không nói thì để trống"
+    )
     min_rating: float | None = Field(default=None, ge=0, le=5)
     min_reviews: int | None = Field(default=None, ge=0)
     keywords_vi: list[str] = Field(default_factory=list)
