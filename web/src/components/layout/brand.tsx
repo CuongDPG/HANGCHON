@@ -16,7 +16,7 @@ export function Brand({ sub, className }: { sub?: string; className?: string }) 
             <circle cx="16" cy="16" r="13.4" strokeWidth="5" />
             <path d="M10.2 16.5l4.1 4.1 7.6-7.9" strokeWidth="4.3" />
           </svg>
-          <span className="absolute top-[calc(100%+0.1em)] left-1/2 size-[0.2em] -translate-x-1/2 rounded-full bg-brand" />
+          <span className="absolute top-[calc(100%+0.2em)] left-1/2 size-[0.18em] -translate-x-1/2 rounded-full bg-brand" />
         </span>
         <span aria-hidden>N</span>
       </span>
