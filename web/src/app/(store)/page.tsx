@@ -7,7 +7,7 @@ import { Seal } from "@/components/ui/seal";
 export const metadata: Metadata = {
   title: { absolute: "Hàng Chọn · Kệ hàng: ít nhưng mà chất" },
   description:
-    "Đồ gia dụng nhỏ được chọn kỹ: mua về, dùng thật rồi mới đóng dấu. Nói rõ cả điều chưa ưng.",
+    "Đồ gia dụng nhỏ được Hàng Chọn lựa chọn kỹ càng, bằng cả trái tim, như cho chính mình và người thân. Nói rõ cả điều chưa ưng.",
   alternates: { canonical: "/" },
   openGraph: { type: "website", locale: "vi_VN", siteName: "Hàng Chọn", title: "Hàng Chọn · Kệ hàng" },
 };
